@@ -17,7 +17,7 @@ Les données sont stockées dans `localStorage` (clé `apex3`, conservée depuis
 
 ## Version ordinateur
 
-Même app, même adresse : au-delà de 1000 px de large, menu latéral (Aujourd'hui, Calendrier, Progrès, Historique, Réglages), séance du jour en deux colonnes, Progrès et Réglages en colonnes. **Historique** liste toutes les séances enregistrées ; cliquer une ligne ouvre la séance pour la modifier et la réenregistrer (la progression se recalcule). Les données viennent du même compte Supabase que le téléphone.
+Même app, même adresse : au-delà de 1000 px de large, menu latéral et page d'accueil **Tableau de bord** (`viewDash()`) : grille de 12 colonnes avec 4 indicateurs (prépa, semaine, mouvement clé, 3 km), grande courbe, prochaine séance, zones ATHX, volume, semaine et dernières séances. Menu : Tableau de bord, Aujourd'hui, Calendrier, Progrès, Historique, Réglages), séance du jour en deux colonnes, Progrès et Réglages en colonnes. **Historique** liste toutes les séances enregistrées ; cliquer une ligne ouvre la séance pour la modifier et la réenregistrer (la progression se recalcule). Les données viennent du même compte Supabase que le téléphone.
 
 ## Mobilité
 

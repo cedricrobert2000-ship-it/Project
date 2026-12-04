@@ -286,12 +286,46 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--text);outline-o
   .sheet-bg{align-items:center}.sheet{border-radius:20px;border-bottom:1px solid var(--line);max-width:480px}
 }
 @media (min-width:1400px){.dcols.c3{columns:3}}
+.dash{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:14px;align-items:stretch}
+.pn{grid-column:span 4;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px 20px;min-width:0;display:flex;flex-direction:column}
+.pn.s3{grid-column:span 3}.pn.s8{grid-column:span 8}.pn.s12{grid-column:1/-1}
+.pn-h{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:12px}
+.pn-h h3{margin:0;font-size:12px;font-weight:500;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pn-h small{color:var(--faint);font-size:12px;white-space:nowrap}
+.pn .card{background:none;border:0;padding:0}
+.kpi b{display:block;font-size:34px;font-weight:600;letter-spacing:-.03em;line-height:1.05}
+.kpi b .of{font-size:20px;color:var(--faint);font-weight:500}
+.ks{color:var(--muted);font-size:13px;margin-top:6px}.ks .up{color:var(--acc)}
+.kpi>svg{display:block;width:100%;height:38px;margin-top:auto;padding-top:12px}
+.kpi{display:flex;flex-direction:column;flex:1}
+.kpi .pbar{margin-top:auto}
+.wbars{display:flex;gap:5px;margin-top:auto;padding-top:12px}
+.wb{flex:1;text-align:center}.wb i{display:block;height:26px;border-radius:5px;background:var(--card2)}
+.wb i.ok{background:var(--acc)}.wb i.half{background:linear-gradient(to top,var(--acc) 50%,var(--card2) 50%)}.wb i.off{background:none;border:1px dashed var(--line)}
+.wb small{display:block;font-size:11px;color:var(--faint);margin-top:4px}.wb.now small{color:var(--text)}
+.sname{font-size:20px;font-weight:600;letter-spacing:-.01em}
+.plist{list-style:none;margin:14px 0 0;padding:0}
+.plist li{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-top:1px solid var(--line);font-size:14px}
+.plist li span:last-child{color:var(--muted);white-space:nowrap}
+.pn .cta{margin-top:auto}.pn .plist+.cta{margin-top:16px}
+.frow{display:flex;justify-content:space-between;padding:9px 0;border-top:1px solid var(--line);font-size:14px}
+.wlist{display:flex;flex-direction:column}
+.wl{display:grid;grid-template-columns:58px 1fr;gap:10px;align-items:center;padding:7px 0;border-top:1px solid var(--line);font-size:14px}
+.wl .wd{color:var(--muted);font-size:13px}.wl.now .wd{color:var(--acc);font-weight:600}
+.wl>div{display:flex;flex-wrap:wrap;gap:6px}
+.wli{background:var(--card2);color:var(--text);border-radius:8px;padding:5px 9px;font-size:13px;text-align:left}
+.wli.ok{color:var(--muted)}.wli small{color:var(--faint)}.wli:hover{background:#222}
+.wrest{color:var(--faint);font-size:13px}
+.lnk{color:var(--acc);font-size:13px;background:none;padding:0}
+.pn .hist{width:100%}
+@media (max-width:1250px){.pn.s3,.pn.s4{grid-column:span 6}.pn.s8{grid-column:span 12}}
 </style>
 </head>
 <body>
 <div class="app" id="app"></div>
 <nav class="nav" id="nav" hidden>
   <div class="brand"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg>DOPER</div>
+  <button data-tab="dash" aria-label="Tableau de bord" class="donly"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7.5" height="9" rx="2"/><rect x="13.5" y="3" width="7.5" height="5" rx="2"/><rect x="3" y="15" width="7.5" height="6" rx="2"/><rect x="13.5" y="11" width="7.5" height="10" rx="2"/></svg><span>Tableau de bord</span></button>
   <button data-tab="today" aria-label="Aujourd'hui"><svg viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg><span>Aujourd’hui</span></button>
   <button data-tab="week" aria-label="Semaine"><svg viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="16.5" rx="3"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/></svg><span>Calendrier</span></button>
   <button data-tab="progress" aria-label="Progrès"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="5"/><path d="m7 15 3.5-3.5 2.5 2.5L17 9.5"/></svg><span>Progrès</span></button>
@@ -545,7 +579,7 @@ const WODS={
 };
 
 /* ---------- state ---------- */
-let S=null, ui={tab:'today',date:iso(new Date()),slot:0,sel:null}, db=null, docRef=null, saveT=null, syncMsg='', userId=null;
+let S=null, ui={tab:matchMedia('(min-width:1000px)').matches?'dash':'today',date:iso(new Date()),slot:0,sel:null}, db=null, docRef=null, saveT=null, syncMsg='', userId=null;
 // Profils : plusieurs comptes sur le même appareil. Le premier garde la clé historique 'apex3'.
 const LS='apex3', LSP='doper-profiles';
 let P=null;
@@ -626,7 +660,7 @@ function flushSave(){
 function switchProfile(id){
   flushSave();
   P.active=id;saveProfiles();loadState();docRef=null;
-  ui={tab:'today',date:iso(new Date()),slot:0,sel:null};
+  ui={tab:matchMedia('(min-width:1000px)').matches?'dash':'today',date:iso(new Date()),slot:0,sel:null};
   $('#sheet').innerHTML='';render();scrollTo(0,0);connectSync();
 }
 function addProfile(){
@@ -1155,11 +1189,11 @@ function render(){
   const app=$('#app'),nav=$('#nav');
   if(!S.onboarded){nav.hidden=true;app.innerHTML=onboarding();return}
   nav.hidden=false;
+  if(!wide()){if(ui.tab==='history')ui.tab='progress';if(ui.tab==='dash')ui.tab='today'}
   nav.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.tab===ui.tab));
-  if(ui.tab==='history'&&!matchMedia('(min-width:1000px)').matches)ui.tab='progress';
-  let html={today:viewToday,week:viewWeek,progress:viewProgress,history:viewHistory,settings:viewSettings}[ui.tab]();
+  let html={dash:viewDash,today:viewToday,week:viewWeek,progress:viewProgress,history:viewHistory,settings:viewSettings}[ui.tab]();
   // Grand écran : chaque section devient un bloc, répartis en colonnes.
-  if(ui.tab!=='today'&&ui.tab!=='history'){const hd=header();if(html.startsWith(hd))html=hd+`<div class="dcols${ui.tab==='progress'?' c3':''}"><section class="blk">`+html.slice(hd.length).replace(/<div class="sec">/g,'</section><section class="blk"><div class="sec">')+'</section></div>'}
+  if(ui.tab!=='today'&&ui.tab!=='history'&&ui.tab!=='dash'){const hd=header();if(html.startsWith(hd))html=hd+`<div class="dcols${ui.tab==='progress'?' c3':''}"><section class="blk">`+html.slice(hd.length).replace(/<div class="sec">/g,'</section><section class="blk"><div class="sec">')+'</section></div>'}
   app.innerHTML=html;
 }
 function header(){
@@ -1384,6 +1418,70 @@ function viewHistory(){
   return header()+`<div class="sec"><h2>Historique</h2><small>${logs.length} séance${logs.length>1?'s':''} · clique une ligne pour la modifier et réenregistrer</small></div>
   <div class="card">${logs.length?`<table class="hist"><thead><tr><th>Date</th><th>Séance</th><th>Résumé</th><th>Séries</th><th>Effort</th><th></th></tr></thead><tbody>${rows}</tbody></table>`:'<div class="ex-meta">Aucune séance enregistrée pour l’instant.</div>'}</div>`;
 }
+/* ---------- tableau de bord (ordinateur) ---------- */
+const wide=()=>matchMedia('(min-width:1000px)').matches;
+matchMedia('(min-width:1000px)').addEventListener('change',e=>{if(!S||!S.onboarded)return;if(e.matches&&ui.tab==='today')ui.tab='dash';render()});
+const panel=(title,sub,body,cls)=>`<section class="pn ${cls||''}"><div class="pn-h"><h3>${title}</h3>${sub?`<small>${sub}</small>`:''}</div>${body}</section>`;
+const dLabel=d=>{const x=parse(d);return JOURS[dow(x)].slice(0,3)+'. '+x.getDate()+' '+MOIS_C[x.getMonth()]};
+// Prochaine séance à faire (aujourd'hui compris), séances optionnelles exclues.
+function nextSession(){
+  const t=new Date();
+  for(let i=0;i<21;i++){const d=iso(addDays(t,i));for(const s of sessionsOf(d)){if(s.slot==='Option')continue;if(!S.logs[key(d,s.id)])return {d,id:s.id,i}}}
+  return null;
+}
+function sessPreview(d,id){
+  const ses=SESSIONS[id];let rows='';
+  for(const it of sessItems(id)){
+    if(it.f){const p=forcePresc(it,d),L=LIFTS[it.f];rows+=`<li><span>${L.name}</span><span class="num">${p.sets} × ${p.reps}${p.load!=null?' · '+(L.bw?'+':'')+kg(p.load)+' kg':''}</span></li>`}
+    else{const H=HYP[it.h];if(!H)continue;const p=hypPresc(it.h,d,it.s);rows+=`<li><span>${H.name}</span><span class="num">${p.sets} × ${p.lo}–${p.hi}${!H.noLoad&&p.load?' · '+kg(p.load)+' kg':''}</span></li>`}
+  }
+  if(id==='athx-run'){const k=skiPresc(d);rows=`<li><span>3 km</span><span class="num">allure ${pace(S.p10)}/km base</span></li><li><span>SkiErg</span><span class="num">${k.test?k.t:k.t+' · '+mmss(k.a)}</span></li>`+rows}
+  else if(ses.kind==='run'&&!rows)rows=`<li><span>Course</span><span class="num">base ${pace(S.p10)}/km</span></li>`;
+  else if(!rows)rows=`<li><span>${ses.kind==='hyrox'?'MetCon, au chrono':'Séance'}</span><span></span></li>`;
+  return `<ul class="plist">${rows}</ul>`;
+}
+function viewDash(){
+  const td=iso(new Date()),a=athxInfo(td),mon=mondayOf(new Date()),T=(S.athx&&S.athx.targets)||{};
+  // Semaine en cours
+  let wd=0,wt=0,bars='';
+  for(let i=0;i<7;i++){const d=iso(addDays(mon,i)),ss=sessionsOf(d).filter(x=>x.slot!=='Option'),dn=ss.filter(x=>S.logs[key(d,x.id)]).length;wt+=ss.length;wd+=dn;
+    bars+=`<div class="wb${d===td?' now':''}"><i class="${!ss.length?'off':dn===ss.length?'ok':dn?'half':''}"></i><small>${J1[i]}</small></div>`}
+  // KPI 1 : prépa / cycle
+  let k1;
+  if(a&&a.phase!=='post'){const pc=prepPct(a,td);k1=panel('Prépa ATHX',PHASE_NAME[a.phase],`<div class="kpi"><b class="num">${a.daysTo>0?'J-'+a.daysTo:'Jour J'}</b><div class="ks">${esc(a.label)}</div><div class="pbar"><i style="width:${pc}%"></i></div><div class="ks">${pc} % de la prépa</div></div>`,'s3')}
+  else{const w=cw(td);k1=panel('Cycle '+cycleN(td),WAVE[w].name,`<div class="kpi"><b class="num">S${w}/4</b><div class="ks">Les charges suivent tes séances</div><div class="pbar"><i style="width:${w*25}%"></i></div></div>`,'s3')}
+  const k2=panel('Cette semaine',wt?Math.round(wd/wt*100)+' %':'',`<div class="kpi"><b class="num">${wd}<span class="of">/${wt}</span></b><div class="ks">séances faites</div><div class="wbars">${bars}</div></div>`,'s3');
+  // KPI 3 : mouvement clé
+  const ser=chartSeries(),kl=ser.find(x=>x.unit==='kg');let k3;
+  if(kl){const p=kl.pts.slice().sort((x,y)=>x.d<y.d?-1:1),last=p[p.length-1].v,ref=p.filter(x=>x.d<=iso(addDays(new Date(),-28))).pop()||p[0],dl=Math.round((last-ref.v)*2)/2;
+    k3=panel(esc(kl.label),'1RM estimé',`<div class="kpi"><b class="num">${kl.fmt(last)}</b><div class="ks"><span class="${dl>0?'up':''}">${dl>0?'+':dl<0?'−':'±'}${kg(Math.abs(dl))} kg</span> sur 4 semaines${kl.tl?' · '+esc(kl.tl):''}</div>${spark(S.hist[kl.k],x=>x.e1)}</div>`,'s3')}
+  else{const f=shownLifts()[0];k3=panel(f?LIFTS[f].name:'Force','1RM estimé',`<div class="kpi"><b class="num">${f?kg(r25(oneRM(f)))+' kg':'—'}</b><div class="ks">point de départ</div>${spark([],x=>x)}</div>`,'s3')}
+  // KPI 4 : moteur
+  const r3=predict(3),tr=S.prog==='athx'&&T.run3k;
+  const k4=panel('3 km','estimation',`<div class="kpi"><b class="num">${mmss(r3)}</b><div class="ks">${tr?'objectif '+mmss(T.run3k)+(r3<=T.run3k?' · atteint':' · encore '+mmss(r3-T.run3k)):'allure 10 km '+pace(S.p10)+'/km'}</div>${spark(S.hist.run,x=>x.p10,true)}</div>`,'s3');
+  // Graphique
+  const chart=panel('Progression',ser.length?'survole la courbe':'',chartBody(720,250),'s8');
+  // Séance
+  const ns=nextSession();let sess;
+  if(ns){const ses=SESSIONS[ns.id],mk=mobFor(ns.id);
+    sess=panel(ns.i===0?'Aujourd’hui':'Prochaine séance',ns.i===0?dLabel(ns.d):ns.i===1?'demain':dLabel(ns.d),`<div class="sname">${esc(ses.name)}</div>${mk&&MOB[mk]?`<div class="ks">Échauffement mobilité ${mobMin(mk)} min</div>`:''}${sessPreview(ns.d,ns.id)}<button class="cta" data-edit="${ns.d}|${ns.id}">Ouvrir la séance</button>`,'s4')}
+  else sess=panel('Aujourd’hui','',`<div class="sname">Repos</div><div class="ks">Marche, mobilité, sommeil.</div>`,'s4');
+  // Force / ATHX
+  let force;
+  if(a)force=panel('Zones ATHX',a.daysTo>=0?(a.daysTo?'J-'+a.daysTo:'Jour J'):'',athxBody(),'s4');
+  else force=panel('Force','1RM estimé',shownLifts().map(f=>{const L=LIFTS[f];return `<div class="frow"><span>${L.name}</span><b class="num">${L.bw?'+':''}${kg(r25(oneRM(f)))} kg</b></div>`}).join(''),'s4');
+  // Semaine détaillée
+  let wl='';
+  for(let i=0;i<7;i++){const d=iso(addDays(mon,i)),ss=sessionsOf(d);
+    wl+=`<div class="wl${d===td?' now':''}"><span class="wd">${J1[i]} ${addDays(mon,i).getDate()}</span><div>${ss.length?ss.map(x=>{const ok=S.logs[key(d,x.id)];return `<button class="wli${ok?' ok':''}" data-edit="${d}|${x.id}">${ok?'✓ ':''}${esc(SESSIONS[x.id].name)}${x.slot==='Option'?' <small>option</small>':''}</button>`}).join(''):'<span class="wrest">Repos</span>'}</div></div>`}
+  const week=panel('Semaine',dLabel(iso(mon))+' – '+dLabel(iso(addDays(mon,6))),`<div class="wlist">${wl}</div>`,'s4');
+  // Historique
+  const logs=Object.values(S.logs).sort((x,y)=>x.d<y.d?1:x.d>y.d?-1:y.at-x.at),last=logs.slice(0,7);
+  const hrows=last.map(l=>{let n=0;for(const ex in l.perf||{})n+=l.perf[ex].sets.filter(v=>v!=null&&v>0).length;return `<tr class="r" data-edit="${l.d}|${l.id}"><td class="num">${dLabel(l.d)}</td><td>${esc(SESSIONS[l.id]?SESSIONS[l.id].name:l.id)}</td><td style="color:var(--muted)">${esc(logSummary(l))}</td><td class="num">${n||'—'}</td><td class="num">${l.rpe?l.rpe+'/10':'—'}</td></tr>`}).join('');
+  const hist=panel('Dernières séances',logs.length?`<button class="lnk" data-tab="history">Tout voir (${logs.length})</button>`:'',logs.length?`<table class="hist"><thead><tr><th>Date</th><th>Séance</th><th>Résumé</th><th>Séries</th><th>Effort</th></tr></thead><tbody>${hrows}</tbody></table>`:'<div class="ks">Aucune séance enregistrée pour l’instant.</div>','s12');
+  const vol=panel('Volume','séries dures par muscle',volumeBody(),'s4');
+  return header()+`<div class="dash">${k1}${k2}${k3}${k4}${chart}${sess}${force}${vol}${week}${hist}</div>`;
+}
 /* ---------- graphiques ---------- */
 // Séries disponibles : 1RM estimés des mouvements travaillés, 3 km estimé, SkiErg.
 function chartSeries(){
@@ -1405,8 +1503,8 @@ function chartSeries(){
   return out;
 }
 let CH=null;
-function lineChart(se){
-  const W=320,H=150,pl=34,pr=8,pt=24,pb=20,pts=se.pts.slice().sort((a,b)=>a.d<b.d?-1:1).slice(-30);
+function lineChart(se,W=320,H=150){
+  const pl=34,pr=8,pt=24,pb=20,pts=se.pts.slice().sort((a,b)=>a.d<b.d?-1:1).slice(-30);
   const vals=pts.map(p=>p.v).concat(se.target!=null?[se.target]:[]);
   let mn=Math.min(...vals),mx=Math.max(...vals);const pad=(mx-mn||mx*.05||1)*.15;mn-=pad;mx+=pad;
   const t0=parse(pts[0].d).getTime(),t1=parse(pts[pts.length-1].d).getTime(),tr=t1-t0||1;
@@ -1438,15 +1536,18 @@ function chartHover(e){
 }
 function chartLeave(){const g=document.getElementById('chx'),t=document.getElementById('ctip');if(g)g.style.display='none';if(t)t.hidden=true}
 function chartsHTML(){
+  const b=chartBody();
+  return `<div class="sec"><h2>Courbes</h2>${chartSeries().length?'<small>touche le graphique</small>':''}</div><div class="card">${b}</div>`;
+}
+function chartBody(W,H){
   const all=chartSeries();
-  if(!all.length)return `<div class="sec"><h2>Courbes</h2></div><div class="card"><div class="ex-meta">Tes courbes apparaissent dès tes premières séances enregistrées : 1RM estimés, 3 km et SkiErg.</div></div>`;
+  if(!all.length)return `<div class="ex-meta">Tes courbes apparaissent dès tes premières séances enregistrées : 1RM estimés, 3 km et SkiErg.</div>`;
   if(!ui.chart||!all.some(x=>x.k===ui.chart))ui.chart=(all.find(x=>x.k==='squat')||all[0]).k;
   const se=all.find(x=>x.k===ui.chart),p=se.pts.slice().sort((a,b)=>a.d<b.d?-1:1),first=p[0].v,last=p[p.length-1].v;
   const dlt=se.inv?first-last:last-first,dtxt=p.length<2?'premier point':(dlt>0?'+':dlt<0?'−':'')+(se.unit==='kg'?kg(Math.abs(Math.round(dlt*2)/2))+' kg':mmss(Math.abs(dlt)))+' depuis le '+parse(p[0].d).getDate()+' '+MOIS[parse(p[0].d).getMonth()];
-  return `<div class="sec"><h2>Courbes</h2><small>touche le graphique</small></div><div class="card">
-  <div class="chips">${all.map(x=>`<button class="${x.k===ui.chart?'on':''}" data-chartk="${x.k}">${esc(x.label)}</button>`).join('')}</div>
+  return `<div class="chips">${all.map(x=>`<button class="${x.k===ui.chart?'on':''}" data-chartk="${x.k}">${esc(x.label)}</button>`).join('')}</div>
   <div class="chead"><b class="num">${se.fmt(last)}</b><small>${se.unit==='kg'?'1RM estimé':se.k==='ski'?'base par 500 m':'estimé'}<br>${dtxt}</small></div>
-  ${lineChart(se)}</div>`;
+  ${lineChart(se,W,H)}`;
 }
 // Séries dures par groupe musculaire et par semaine (séries notées dans les séances enregistrées).
 const MUSCLE={bench:'Pecs',dip:'Pecs',inc_db:'Pecs',fly:'Pecs',pp:'Épaules',ohp:'Épaules',lat:'Épaules',rear:'Épaules',face:'Épaules',
@@ -1454,17 +1555,17 @@ const MUSCLE={bench:'Pecs',dip:'Pecs',inc_db:'Pecs',fly:'Pecs',pp:'Épaules',ohp
   squat:'Quadriceps',bulg:'Quadriceps',dead:'Ischios, fessiers',rdl:'Ischios, fessiers',hip:'Ischios, fessiers',lcurl:'Ischios, fessiers',sldl:'Ischios, fessiers',
   calf:'Mollets',calf_st:'Mollets',snatch:'Quadriceps',clean:'Quadriceps',cj:'Quadriceps'};
 const MGROUPS=['Pecs','Dos','Épaules','Bras','Quadriceps','Ischios, fessiers','Mollets'];
-function volumeHTML(){
+function volumeBody(){
   const off=ui.vweek||0,mon=addDays(mondayOf(new Date()),-7*off),a=iso(mon),b=iso(addDays(mon,6));
   const tot={};MGROUPS.forEach(m=>tot[m]=0);
   for(const l of Object.values(S.logs)){if(l.d<a||l.d>b||!l.perf)continue;
     for(const ex in l.perf){const m=MUSCLE[ex];if(!m)continue;tot[m]+=l.perf[ex].sets.filter(v=>v!=null&&v>0).length}}
   const lo=12,hi=16,max=Math.max(20,...Object.values(tot));
   const rows=MGROUPS.map(m=>`<div class="vrow"><span>${m}</span><div class="tr"><div class="band" style="left:${lo/max*100}%;width:${(hi-lo)/max*100}%"></div><div class="fill${tot[m]<lo?' low':''}" style="width:${tot[m]/max*100}%"></div></div><span>${tot[m]}</span></div>`).join('');
-  return `<div class="sec"><h2>Volume</h2><small>séries dures par muscle</small></div><div class="card">
-  <div class="chips"><button class="${off===0?'on':''}" data-vweek="0">Cette semaine</button><button class="${off===1?'on':''}" data-vweek="1">Semaine passée</button></div>
-  ${rows}<div class="cal-leg"><span><em style="background:var(--acc)"></em>dans ou au-dessus de la cible</span><span><em style="background:rgba(255,255,255,.35)"></em>sous 12</span><span><em style="border:1px dashed rgba(255,255,255,.5);width:12px"></em>cible 12 à 16</span></div></div>`;
+  return `<div class="chips"><button class="${off===0?'on':''}" data-vweek="0">Cette semaine</button><button class="${off===1?'on':''}" data-vweek="1">Semaine passée</button></div>
+  ${rows}<div class="cal-leg"><span><em style="background:var(--acc)"></em>dans ou au-dessus de la cible</span><span><em style="background:rgba(255,255,255,.35)"></em>sous 12</span><span><em style="border:1px dashed rgba(255,255,255,.5);width:12px"></em>cible 12 à 16</span></div>`;
 }
+function volumeHTML(){return `<div class="sec"><h2>Volume</h2><small>séries dures par muscle</small></div><div class="card">${volumeBody()}</div>`}
 /* ---------- mobilité guidée ---------- */
 // Mouvements : [nom, secondes, deux côtés ?, consigne]
 const MOVES={
@@ -1602,6 +1703,9 @@ function viewProgress(){
 }
 function athxProgress(){
   const a=athxInfo();if(!a)return '';
+  return `<div class="sec"><h2>ATHX</h2><small>${a.daysTo>=0?(a.daysTo?'J-'+a.daysTo:'Jour J'):''}</small></div><div class="card"><div class="ex-meta">Zone force et zone endurance, estimées d’après tes séances</div>${athxBody()}</div>`;
+}
+function athxBody(){
   const T=(S.athx&&S.athx.targets)||{};
   const bar=(cur,t,inv)=>{if(!t)return '';const pct=Math.max(0,Math.min(100,Math.round(inv?t/cur*100:cur/t*100)));return `<div style="height:6px;background:var(--card2);border-radius:99px;margin-top:6px;overflow:hidden"><div style="height:100%;width:${pct}%;background:var(--acc);border-radius:99px"></div></div>`};
   const row=(name,val,t,b)=>`<div style="margin-top:12px"><div style="display:flex;justify-content:space-between;font-size:14px"><span>${name}</span><span class="num">${val}${t?' / '+t:''}</span></div>${b}</div>`;
@@ -1609,7 +1713,7 @@ function athxProgress(){
   const r3=predict(3);
   h+=row('3 km, estimation',mmss(r3),T.run3k?mmss(T.run3k):'',bar(r3,T.run3k,true));
   h+=row('SkiErg, base 500 m',S.ski?mmss(S.ski):'à tester','','');
-  return `<div class="sec"><h2>ATHX</h2><small>${a.daysTo>=0?(a.daysTo?'J-'+a.daysTo:'Jour J'):''}</small></div><div class="card"><div class="ex-meta">Zone force et zone endurance, estimées d’après tes séances</div>${h}</div>`;
+  return h;
 }
 function athxSettings(){
   const ax=S.prog==='athx',A=S.athx||{},T=A.targets||{};
