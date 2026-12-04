@@ -15,6 +15,14 @@ python3 -m http.server 8000
 
 Les données sont stockées dans `localStorage` (clé `apex3`, conservée depuis APEX pour ne pas perdre les données). Publiée comme artifact claude.ai, l'app synchronise aussi l'état via `window.claude.use('db')` / `('user')` ; hors claude.ai ce bloc est ignoré.
 
+## Version ordinateur
+
+Même app, même adresse : au-delà de 1000 px de large, menu latéral (Aujourd'hui, Calendrier, Progrès, Historique, Réglages), séance du jour en deux colonnes, Progrès et Réglages en colonnes. **Historique** liste toutes les séances enregistrées ; cliquer une ligne ouvre la séance pour la modifier et la réenregistrer (la progression se recalcule). Les données viennent du même compte Supabase que le téléphone.
+
+## Mobilité
+
+Une routine guidée par séance (`MOB`, `MOVES`, `mobFor()`) : épaules avant Push, hanches et chaîne arrière avant Pull, chevilles et squat avant Legs, activation avant les runs, corps entier avant le MetCon, récupération les jours de repos et après la sortie longue. Lecteur plein écran avec minuteur, côtés gauche et droit, bips de transition.
+
 ## Sauvegarde en ligne (Supabase)
 
 Réglages → « Sauvegarde en ligne » : compte e-mail + mot de passe. Chaque profil est une ligne de `doper_profiles` (`user_id`, `profile_id`, `state` jsonb), protégée par RLS : chacun ne voit que ses lignes. Schéma à coller une fois dans le SQL Editor : `supabase/schema.sql`.
