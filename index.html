@@ -204,6 +204,31 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--text);outline-o
 .vrow .fill{position:absolute;left:0;top:0;bottom:0;border-radius:99px;background:var(--acc)}
 .vrow .fill.low{background:rgba(255,255,255,.35)}
 .vrow span:last-child{text-align:right;font-variant-numeric:tabular-nums}
+.mob{display:flex;align-items:center;gap:12px}
+.mob .ic{width:40px;height:40px;border-radius:12px;background:var(--card2);display:grid;place-items:center;flex:none;color:var(--text)}
+.mob .ic svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.mob .tx{flex:1;min-width:0}
+.mob .go{padding:9px 14px;border-radius:12px;background:var(--acc);color:#fff;font-weight:600;font-size:14px;flex:none}
+.mob .go.done{background:var(--card2);color:var(--muted)}
+.mobmore{font-size:13px;color:var(--muted);margin-top:10px;line-height:1.7}
+.player{position:fixed;inset:0;background:#000;z-index:40;display:flex;flex-direction:column;padding:calc(18px + env(safe-area-inset-top,0px)) 20px calc(20px + env(safe-area-inset-bottom,0px))}
+.player .ptop{display:flex;justify-content:space-between;align-items:center;color:var(--muted);font-size:13px}
+.player .ptop button{width:38px;height:38px;border-radius:50%;background:var(--card2);color:var(--text);font-size:18px}
+.player .segs{display:flex;gap:3px;margin-top:14px}
+.player .segs i{flex:1;height:3px;border-radius:2px;background:var(--card2)}
+.player .segs i.d{background:var(--text)}.player .segs i.c{background:var(--acc)}
+.player .pmain{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:6px}
+.player .side{font-size:13px;color:var(--acc);font-weight:500;letter-spacing:.04em;text-transform:uppercase;min-height:18px}
+.player h2{font-size:26px;font-weight:500;letter-spacing:-.02em;line-height:1.2;max-width:16ch}
+.player .cue{color:var(--muted);font-size:14px;max-width:34ch;margin-top:4px}
+.player .ring{position:relative;width:210px;height:210px;margin:22px 0 10px}
+.player .ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.player .ring b{position:absolute;inset:0;display:grid;place-items:center;font-size:56px;font-weight:500;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+.player .nxt{font-size:13px;color:var(--muted)}
+.player .ctrl{display:flex;justify-content:center;align-items:center;gap:22px}
+.player .ctrl button{width:56px;height:56px;border-radius:50%;background:var(--card2);color:var(--text);display:grid;place-items:center}
+.player .ctrl button.pp{width:76px;height:76px;background:var(--acc);color:#fff}
+.player .ctrl svg{width:24px;height:24px;fill:currentColor}
 /* settings */
 .srow{display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-top:1px solid var(--line);gap:12px}
 .srow:first-child{border-top:0}
@@ -1132,7 +1157,7 @@ function hero(){
 function viewToday(){
   const list=sessionsOf(ui.date);
   let h=header()+hero()+strip();
-  if(!list.length)return h+`<div class="rest"><b>Repos</b><p>C'est ici que les adaptations se font. Marche, mobilité légère, dors bien et mange assez de protéines.</p></div>`;
+  if(!list.length)return h+`<div class="rest"><b>Repos</b><p>C'est ici que les adaptations se font. Marche, mobilité, dors bien et mange assez de protéines.</p></div>`+mobCard('recup');
   if(ui.slot>=list.length)ui.slot=0;
   if(list.length>1){
     h+=`<div class="slots">${list.map((s,i)=>`<button class="slot${i===ui.slot?' on':''}" data-slot="${i}"><small>${s.slot}${S.logs[key(ui.date,s.id)]?'<span class="tick">✓ fait</span>':''}</small><b>${SESSIONS[s.id].name}</b></button>`).join('')}</div>`;
@@ -1140,12 +1165,14 @@ function viewToday(){
   const id=list[ui.slot].id,ses=SESSIONS[id];
   if(S.logs[key(ui.date,id)])h+=`<div class="done-banner"><div class="ok">✓</div><div><b style="font-weight:500">Séance terminée</b><div style="font-size:13px;color:var(--muted)">Tu peux corriger et réenregistrer, la progression se recalcule.</div></div></div>`;
   h+=`<div class="sec"><h2>${ses.name}</h2><small>${list.length===1?JOURS[dow(parse(ui.date))]:list[ui.slot].slot}</small></div>`;
+  h+=mobCard(mobFor(id));
   if(ses.kind==='run')h+=runCard(id);
   if(id==='athx-run')h+=skiCard(id);
   if(ses.kind==='ergo')h+=ergoCard();
   if(ses.kind==='hyrox')h+=hyroxCard(id);
   sessItems(id).forEach(it=>{h+=it.f?forceCard(it,id):hypCard(it.h,id,it.s)});
   h+=`<button class="cta" data-act="finish" data-id="${id}">${S.logs[key(ui.date,id)]?'Réenregistrer la séance':'Terminer la séance'}</button>`;
+  if(id==='run-long'||ses.kind==='hyrox')h+=`<div class="sec"><h2>Après la séance</h2></div>`+mobCard('recup');
   return h;
 }
 // Charge d'une série : celle modifiée pour cette série, sinon la charge de l'exercice.
@@ -1387,6 +1414,100 @@ function volumeHTML(){
   <div class="chips"><button class="${off===0?'on':''}" data-vweek="0">Cette semaine</button><button class="${off===1?'on':''}" data-vweek="1">Semaine passée</button></div>
   ${rows}<div class="cal-leg"><span><em style="background:var(--acc)"></em>dans ou au-dessus de la cible</span><span><em style="background:rgba(255,255,255,.35)"></em>sous 12</span><span><em style="border:1px dashed rgba(255,255,255,.5);width:12px"></em>cible 12 à 16</span></div></div>`;
 }
+/* ---------- mobilité guidée ---------- */
+// Mouvements : [nom, secondes, deux côtés ?, consigne]
+const MOVES={
+  cat:['Chat-vache',40,false,'À quatre pattes, enroule puis creuse le dos, lentement, avec la respiration.'],
+  tspine:['Rotations thoraciques à genoux',35,true,'Main derrière la tête, coude vers le plafond. Le bassin ne bouge pas.'],
+  open:['Livre ouvert au sol',35,true,'Allongé sur le côté, genoux à 90°, ouvre le bras et suis la main des yeux.'],
+  disloc:['Passages d’épaules à l’élastique',40,false,'Bras tendus, avant arrière lentement. Resserre les mains au fil des passages.'],
+  wall:['Wall slides',40,false,'Dos, coudes et poignets au mur, glisse vers le haut sans décoller.'],
+  scap:['Pompes scapulaires',35,false,'Bras tendus, rapproche puis écarte les omoplates, sans plier les coudes.'],
+  wrist:['Poignets',30,false,'À quatre pattes, doigts vers les genoux, bascule doucement avant arrière.'],
+  pec:['Étirement pec au cadre de porte',35,true,'Avant-bras sur le cadre, coude à hauteur d’épaule, avance le buste.'],
+  lat:['Étirement grand dorsal',35,true,'Mains sur un banc, fesses en arrière, pousse l’aisselle vers le sol.'],
+  hang:['Suspension passive',30,false,'Pendu à la barre, épaules relâchées, respire. Prépare le dos et les tractions.'],
+  hinge:['Charnière de hanche au bâton',40,false,'Bâton contre la tête, le dos et les fesses. Recule les hanches sans perdre les 3 contacts.'],
+  floss:['Flossing ischios',35,true,'Pied sur un banc, jambe tendue, penche le buste et fléchis-tends la cheville.'],
+  n90:['90/90 hanches',45,true,'Assis, les deux genoux à 90°. Redresse le buste au-dessus de la jambe avant, puis bascule.'],
+  ankle:['Cheville genou au mur',35,true,'Pied à 10 cm du mur, amène le genou au mur sans décoller le talon.'],
+  couch:['Couch stretch',45,true,'Genou contre le mur, pied en l’air, serre la fesse. Étire le psoas et le quadriceps.'],
+  cossack:['Cossack squats',40,false,'Pieds très écartés, descends sur une jambe en gardant l’autre tendue, alterne.'],
+  goblet:['Squat profond tenu',45,false,'Avec un kettlebell ou mains jointes, coudes qui poussent les genoux vers l’extérieur.'],
+  glute:['Pont fessier',35,false,'Pousse dans les talons, serre les fessiers 2 s en haut.'],
+  swing:['Balanciers de jambes',30,true,'Avant arrière puis latéral, amplitude progressive.'],
+  hipc:['Cercles de hanches debout',30,true,'Genou haut, ouvre vers l’extérieur, grands cercles contrôlés.'],
+  lunge:['Fentes marchées avec rotation',40,false,'Grand pas, tourne le buste vers la jambe avant.'],
+  askip:['Montées de genoux sur place',30,false,'Pied sous la hanche, rythme vif, bras actifs.'],
+  calf:['Étirement mollet au mur',35,true,'Jambe arrière tendue, talon au sol, puis genou fléchi pour le soléaire.'],
+  pigeon:['Pigeon',50,true,'Jambe avant pliée devant toi, l’autre tendue derrière. Laisse le poids descendre.'],
+  child:['Posture de l’enfant',45,false,'Fesses vers les talons, bras devant, respire dans le dos.'],
+  ham:['Ischios allongé à l’élastique',45,true,'Jambe tendue vers le plafond, l’autre au sol. Tire doucement.'],
+  quad:['Quadriceps allongé sur le côté',35,true,'Attrape le pied, genoux serrés, bassin vers l’avant.'],
+  roll:['Rouleau : haut du dos',45,false,'Rouleau sous les omoplates, mains derrière la tête, ouvre en arrière segment par segment.'],
+  breath:['Respiration 4-6',60,false,'Allongé, inspire 4 s par le nez, expire 6 s. Tu passes en mode récupération.']
+};
+const MOB={
+  push:{name:'Épaules et haut du dos',when:'Avant la séance',moves:['cat','tspine','disloc','wall','scap','wrist','hang']},
+  pull:{name:'Hanches et chaîne arrière',when:'Avant la séance',moves:['cat','hinge','floss','n90','glute','hang','lat']},
+  legs:{name:'Chevilles, hanches, squat',when:'Avant la séance',moves:['ankle','n90','couch','cossack','goblet','glute']},
+  run:{name:'Activation course',when:'Avant de courir',moves:['swing','hipc','ankle','lunge','askip']},
+  metcon:{name:'Corps entier',when:'Avant la séance',moves:['cat','tspine','n90','ankle','disloc','goblet','askip']},
+  recup:{name:'Récupération',when:'Le soir ou jour de repos',moves:['roll','child','pigeon','couch','ham','quad','calf','pec','open','breath']}
+};
+function mobFor(id){
+  if(!id)return 'recup';
+  if(/push|force-haut|volume-haut/.test(id))return 'push';
+  if(/pull|volume-dos/.test(id))return 'pull';
+  if(/legs|force-bas|ergo/.test(id))return 'legs';
+  if(/metcon|hyrox|athx-day/.test(id))return 'metcon';
+  return 'run';
+}
+// Étapes du lecteur : un mouvement des deux côtés donne deux étapes.
+function mobSteps(k){const st=[];for(const m of MOB[k].moves){const [n,sec,two,cue]=MOVES[m];if(two){st.push({n,sec,cue,side:'Côté gauche'},{n,sec,cue,side:'Côté droit'})}else st.push({n,sec,cue,side:''})}return st}
+const mobMin=k=>Math.round(mobSteps(k).reduce((a,x)=>a+x.sec+5,0)/60);
+const MOB_IC='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="4.5" r="2"/><path d="M12 7v6m0 0-4 7m4-7 4 7M6 10l6-1 6 1"/></svg>';
+function mobCard(k,dk){
+  const M=MOB[k],done=(S.mob||{})[ui.date]&&S.mob[ui.date].includes(k);
+  return `<div class="card"><div class="mob"><div class="ic">${MOB_IC}</div><div class="tx"><div class="ex-name">Mobilité · ${esc(M.name)}</div><div class="ex-meta">${M.when} · ${mobMin(k)} min · ${M.moves.length} mouvements</div></div><button class="go${done?' done':''}" data-mob="${k}">${done?'✓ Fait':'Lancer'}</button></div>
+  ${ui.mobOpen===k?`<div class="mobmore">${M.moves.map(m=>esc(MOVES[m][0])+(MOVES[m][2]?' (×2)':'')).join(' · ')}</div>`:''}
+  <button class="ghost" style="margin-top:10px;padding:8px;font-size:13px" data-mobinfo="${k}">${ui.mobOpen===k?'Masquer':'Voir les mouvements'}</button></div>`;
+}
+let MP=null;
+function beep(f){try{const A=MP.ac||(MP.ac=new (window.AudioContext||window.webkitAudioContext)());const o=A.createOscillator(),g=A.createGain();o.frequency.value=f||880;g.gain.setValueAtTime(.18,A.currentTime);g.gain.exponentialRampToValueAtTime(.001,A.currentTime+.25);o.connect(g);g.connect(A.destination);o.start();o.stop(A.currentTime+.26)}catch(e){}try{navigator.vibrate&&navigator.vibrate(120)}catch(e){}}
+function mobStart(k){
+  MP={k,steps:mobSteps(k),i:0,left:0,pre:5,run:true,ac:null};MP.left=MP.steps[0].sec;
+  beep(660);
+  document.body.insertAdjacentHTML('beforeend','<div class="player" id="player" role="dialog" aria-label="Routine de mobilité"></div>');
+  mobDraw();MP.t=setInterval(mobTick,1000);
+}
+function mobTick(){
+  if(!MP||!MP.run)return;
+  if(MP.pre>0){MP.pre--;if(MP.pre===0)beep(880);mobDraw();return}
+  MP.left--;
+  if(MP.left<=3&&MP.left>0)beep(520);
+  if(MP.left<=0){if(MP.i>=MP.steps.length-1){mobEnd(true);return}MP.i++;MP.left=MP.steps[MP.i].sec;MP.pre=5;beep(660)}
+  mobDraw();
+}
+function mobDraw(){
+  const el=document.getElementById('player');if(!el||!MP)return;
+  const st=MP.steps[MP.i],nx=MP.steps[MP.i+1],R=96,C=2*Math.PI*R;
+  const frac=MP.pre>0?1:MP.left/st.sec;
+  el.innerHTML=`<div class="ptop"><span>${esc(MOB[MP.k].name)} · ${MP.i+1}/${MP.steps.length}</span><button data-mobx="close" aria-label="Fermer">✕</button></div>
+  <div class="segs">${MP.steps.map((_,j)=>`<i class="${j<MP.i?'d':j===MP.i?'c':''}"></i>`).join('')}</div>
+  <div class="pmain"><div class="side">${MP.pre>0?'Prépare-toi':esc(st.side)}</div><h2>${esc(st.n)}</h2><div class="cue">${esc(st.cue)}</div>
+  <div class="ring"><svg viewBox="0 0 210 210"><circle cx="105" cy="105" r="${R}" fill="none" stroke="#1f1f1f" stroke-width="8"/><circle cx="105" cy="105" r="${R}" fill="none" stroke="${MP.pre>0?'#f2f2f2':'#fc4c02'}" stroke-width="8" stroke-linecap="round" stroke-dasharray="${C*frac} ${C}"/></svg><b>${MP.pre>0?MP.pre:MP.left}</b></div>
+  <div class="nxt">${nx?'Ensuite : '+esc(nx.n)+(nx.side?' ('+nx.side.toLowerCase()+')':''):'Dernier mouvement'}</div></div>
+  <div class="ctrl"><button data-mobx="prev" aria-label="Mouvement précédent"><svg viewBox="0 0 24 24"><path d="M7 6h2v12H7zM10 12l8-6v12z"/></svg></button>
+  <button class="pp" data-mobx="pause" aria-label="${MP.run?'Pause':'Reprendre'}"><svg viewBox="0 0 24 24">${MP.run?'<path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/>':'<path d="M8 5v14l11-7z"/>'}</svg></button>
+  <button data-mobx="next" aria-label="Mouvement suivant"><svg viewBox="0 0 24 24"><path d="M15 6h2v12h-2zM14 12 6 6v12z"/></svg></button></div>`;
+}
+function mobEnd(done){
+  if(!MP)return;clearInterval(MP.t);const k=MP.k;MP=null;
+  const el=document.getElementById('player');if(el)el.remove();
+  if(done){beep(990);S.mob=S.mob||{};const l=S.mob[ui.date]=S.mob[ui.date]||[];if(!l.includes(k))l.push(k);touch();render();
+    openSheet(`<h3>Mobilité faite</h3><p class="lead">${esc(MOB[k].name)}, ${mobMin(k)} min. Bien joué, ton corps te remerciera sous la barre.</p><button class="cta" data-act="closeSheet">OK</button>`)}
+}
 let sparkN=0;
 // Jauge en arc (0 à 100 %) avec dégradé et curseur lumineux.
 function gauge(pct,big,label){
@@ -1537,6 +1658,13 @@ document.addEventListener('click',e=>{
   if(ds.tab){ui.tab=ds.tab;ui.sel=null;render();scrollTo(0,0);return}
   if(ds.date){ui.date=ds.date;ui.slot=0;ui.sel=null;render();return}
   if(ds.week){ui.date=iso(addDays(parse(ui.date),7*+ds.week));ui.slot=0;ui.sel=null;render();return}
+  if(ds.mob){mobStart(ds.mob);return}
+  if(ds.mobinfo){ui.mobOpen=ui.mobOpen===ds.mobinfo?null:ds.mobinfo;render();return}
+  if(ds.mobx){if(!MP)return;if(ds.mobx==='close'){mobEnd(false);return}
+    if(ds.mobx==='pause'){MP.run=!MP.run}
+    if(ds.mobx==='next'){if(MP.i>=MP.steps.length-1){mobEnd(true);return}MP.i++;MP.left=MP.steps[MP.i].sec;MP.pre=0}
+    if(ds.mobx==='prev'){MP.i=Math.max(0,MP.i-1);MP.left=MP.steps[MP.i].sec;MP.pre=0}
+    mobDraw();return}
   if(ds.chartk){ui.chart=ds.chartk;render();return}
   if(ds.vweek!==undefined){ui.vweek=+ds.vweek;render();return}
   if(ds.cal){ui.calOff=(ui.calOff||0)+ +ds.cal;render();return}
