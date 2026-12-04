@@ -476,6 +476,7 @@ function hypState(id){if(!S.hyp[id])S.hyp[id]={kg:HYP[id].kg??0,last:null};retur
 
 function save(){
   try{localStorage.setItem(lsKey(P.active),JSON.stringify(S))}catch(e){}
+  cloudSoon();
   if(!docRef)return;
   clearTimeout(saveT);
   saveT=setTimeout(async()=>{
@@ -485,8 +486,9 @@ function save(){
   },700);
 }
 async function boot(){
-  loadProfiles();loadState();
+  loadProfiles();loadState();loadCloud();
   render();
+  if(C)cloudSync();
   try{
     if(window.claude&&window.claude.use){
       const [d,u]=await Promise.all([claude.use('db'),claude.use('user')]);
@@ -607,6 +609,126 @@ async function shareApp(){
   openSheet(`<h3>Lien copié</h3><p class="lead">Envoie-le à ton ami : ${esc(url)}<br><br>Sur iPhone, il l’ouvre dans Safari puis Partager → Sur l’écran d’accueil. Ses données restent sur son téléphone.</p><button class="cta" data-act="closeSheet">OK</button>`);
 }
 function touch(){S._at=Date.now();save()}
+/* ---------- sauvegarde en ligne (Supabase) ---------- */
+// Une ligne par profil dans doper_profiles (user_id, profile_id, state jsonb), protégée par RLS.
+// Fusion à la synchro : la version la plus récente (_at) gagne, profil par profil.
+const SB_URL='https://uwhoxslonqhmgdebawxr.supabase.co',SB_KEY='sb_publishable_DDrBGnRiXU3aEjV7I3Fx2Q_Nonj7dO0',LSC='doper-cloud';
+let C=null,cloudT=null,cloudMsg='',cloudBusy=false,cloudLast=0;
+function loadCloud(){try{C=JSON.parse(localStorage.getItem(LSC)||'null')}catch(e){C=null}}
+function saveCloud(){try{C?localStorage.setItem(LSC,JSON.stringify(C)):localStorage.removeItem(LSC)}catch(e){}}
+function showCloudMsg(){const el=document.getElementById('cloudmsg');if(el)el.textContent=cloudMsg}
+const AUTH_FR={'Invalid login credentials':'E-mail ou mot de passe incorrect.','Email not confirmed':'Confirme d’abord ton e-mail avec le lien reçu.','User already registered':'Ce compte existe déjà : connecte-toi.'};
+async function sbAuth(path,body){
+  const r=await fetch(SB_URL+'/auth/v1/'+path,{method:'POST',headers:{apikey:SB_KEY,'Content-Type':'application/json'},body:JSON.stringify(body)});
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok){const m=j.msg||j.error_description||j.message||('Erreur '+r.status);const e=new Error(AUTH_FR[m]||m);e.auth=true;throw e}
+  return j;
+}
+function setSession(j){
+  C={email:(j.user&&j.user.email)||(C&&C.email),uid:(j.user&&j.user.id)||(C&&C.uid),at:j.access_token,rt:j.refresh_token,exp:Date.now()+(j.expires_in||3600)*1000};
+  saveCloud();
+}
+async function sbToken(){
+  if(!C)return null;
+  if(Date.now()>C.exp-60000){
+    try{setSession(await sbAuth('token?grant_type=refresh_token',{refresh_token:C.rt}))}
+    catch(e){if(e.auth){C=null;saveCloud();cloudMsg='Session expirée : reconnecte-toi.'}return null}
+  }
+  return C.at;
+}
+async function sbRest(method,q,body){
+  const t=await sbToken();if(!t){const e=new Error('offline');throw e}
+  const r=await fetch(SB_URL+'/rest/v1/doper_profiles'+q,{method,headers:{apikey:SB_KEY,Authorization:'Bearer '+t,'Content-Type':'application/json',Prefer:'resolution=merge-duplicates,return=minimal'},body:body?JSON.stringify(body):undefined});
+  if(!r.ok){const j=await r.json().catch(()=>({}));throw new Error(j.message||('Erreur '+r.status))}
+  return method==='GET'?r.json():null;
+}
+const nLogs=st=>st&&st.logs?Object.keys(st.logs).length:0;
+// La version locale gagne si elle est plus récente, sauf un profil sans séance face à un historique en ligne.
+const localWins=(loc,rs)=>!!loc&&loc.onboarded&&(!rs||((loc._at||0)>(rs._at||0)&&!(nLogs(loc)===0&&nLogs(rs)>0)));
+const readLocal=pid=>{try{return JSON.parse(localStorage.getItem(lsKey(pid))||'null')}catch(e){return null}};
+const rowOf=(pid,st)=>({user_id:C.uid,profile_id:pid,name:((P.list.find(x=>x.id===pid)||{}).name||'').slice(0,24),state:st,updated_at:new Date(st._at||Date.now()).toISOString()});
+const cloudErr=e=>!C?(cloudMsg||'Déconnecté'):e.message==='offline'||e instanceof TypeError?'Hors ligne : enregistré sur l’appareil, synchro au retour du réseau.':'Erreur de synchro : '+e.message;
+async function cloudSync(){
+  if(!C||cloudBusy)return;
+  cloudBusy=true;cloudMsg='Synchronisation…';showCloudMsg();
+  try{
+    const rows=await sbRest('GET','?select=profile_id,name,state');
+    let changed=false;
+    for(const r of rows){
+      if(!r.state)continue;
+      const pr=P.list.find(x=>x.id===r.profile_id),loc=r.profile_id===P.active?S:readLocal(r.profile_id);
+      if(!pr){P.list.push({id:r.profile_id,name:r.name||''});changed=true}
+      else if(r.name&&pr.name!==r.name&&(!pr.name||!localWins(loc,r.state))){pr.name=r.name;changed=true}
+      if(!localWins(loc,r.state)&&(r.state._at||0)!==((loc&&loc._at)||0)){
+        try{localStorage.setItem(lsKey(r.profile_id),JSON.stringify(r.state))}catch(e){}
+        if(r.profile_id===P.active){S=r.state;ensureLifts()}
+        changed=true;
+      }
+    }
+    // Un profil vide créé sur cet appareil disparaît derrière les profils retrouvés en ligne.
+    if(rows.length&&P.list.length>1){const a=P.list.find(x=>x.id===P.active),la=S;if(a&&!la.onboarded&&!rows.some(r=>r.profile_id===a.id)){P.list=P.list.filter(x=>x!==a);try{localStorage.removeItem(lsKey(a.id))}catch(e){}P.active=P.list[0].id;loadState();changed=true}}
+    const up=[];
+    for(const x of P.list){
+      const r=rows.find(q=>q.profile_id===x.id),loc=x.id===P.active?S:readLocal(x.id);
+      if(localWins(loc,r&&r.state)||(r&&loc&&loc.onboarded&&x.name&&(r.name||'')!==x.name))up.push(rowOf(x.id,loc));
+    }
+    if(up.length)await sbRest('POST','?on_conflict=user_id,profile_id',up);
+    if(changed)saveProfiles();
+    cloudLast=Date.now();cloudMsg='Sauvegardé en ligne';
+    if(changed){$('#sheet').innerHTML='';render()}
+  }catch(e){cloudMsg=cloudErr(e)}
+  cloudBusy=false;showCloudMsg();
+}
+async function cloudPush(){
+  if(!C||!S.onboarded)return;
+  try{await sbRest('POST','?on_conflict=user_id,profile_id',[rowOf(P.active,S)]);cloudMsg='Sauvegardé en ligne'}
+  catch(e){cloudMsg=cloudErr(e)}
+  showCloudMsg();
+}
+function cloudSoon(){if(C){clearTimeout(cloudT);cloudT=setTimeout(cloudPush,1500)}}
+function cloudSheet(msg){
+  openSheet(`<h3>Sauvegarde en ligne</h3><p class="lead">Un compte DOPER garde tous tes profils et ton historique, et les retrouve sur n’importe quel téléphone.</p>
+  <input id="cl-email" type="email" autocomplete="email" placeholder="E-mail" style="width:100%;margin-top:4px;background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:12px">
+  <input id="cl-pass" type="password" autocomplete="current-password" placeholder="Mot de passe (6 caractères min.)" style="width:100%;margin-top:10px;background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:12px">
+  ${msg?`<div class="tip">${esc(msg)}</div>`:''}
+  <button class="cta" data-act="cloudLogin">Se connecter</button><button class="ghost" data-act="cloudSignup">Créer un compte</button><button class="ghost" data-act="closeSheet">Annuler</button>`);
+}
+async function cloudAuth(signup){
+  const email=($('#cl-email')||{}).value||'',pass=($('#cl-pass')||{}).value||'';
+  if(!email.includes('@')||pass.length<6){cloudSheet('Entre ton e-mail et un mot de passe d’au moins 6 caractères.');return}
+  try{
+    const j=signup?await sbAuth('signup',{email,password:pass}):await sbAuth('token?grant_type=password',{email,password:pass});
+    if(!j.access_token){cloudSheet('Compte créé. Ouvre le lien de confirmation reçu par e-mail, puis reviens te connecter ici.');$('#cl-email').value=email;return}
+    setSession(j);$('#sheet').innerHTML='';render();
+    await cloudSync();
+    openSheet(`<h3>Connecté</h3><p class="lead">${esc(cloudMsg)}. Chaque séance est maintenant sauvegardée en ligne.</p><button class="cta" data-act="closeSheet">OK</button>`);
+  }catch(e){cloudSheet(e instanceof TypeError?'Pas de connexion internet.':e.message);const el=$('#cl-email');if(el)el.value=email}
+}
+function cloudCard(){
+  if(!C)return `<div class="sec"><h2>Sauvegarde en ligne</h2></div><div class="card"><div class="tip" style="margin-top:0">Tes données ne sont que sur ce téléphone. Crée un compte pour ne plus rien perdre.</div><button class="ghost" data-act="cloud">Se connecter ou créer un compte</button>${backupBtns()}</div>`;
+  return `<div class="sec"><h2>Sauvegarde en ligne</h2></div><div class="card"><div class="srow"><label>Connecté<small>${esc(C.email||'')}</small></label><span id="cloudmsg" style="font-size:13px;color:var(--muted);text-align:right;max-width:55%">${esc(cloudMsg||'')}</span></div>
+  <button class="ghost" data-act="cloudSync">Synchroniser maintenant</button>${backupBtns()}<button class="ghost" data-act="cloudOut">Se déconnecter</button></div>`;
+}
+const backupBtns=()=>`<button class="ghost" data-act="backup">Exporter une sauvegarde (.json)</button><button class="ghost" data-act="restore">Restaurer une sauvegarde</button><input id="restorefile" type="file" accept="application/json,.json" hidden>`;
+async function exportBackup(){
+  flushSave();try{localStorage.setItem(lsKey(P.active),JSON.stringify(S))}catch(e){}
+  const data={};for(const x of P.list){const st=x.id===P.active?S:readLocal(x.id);if(st)data[x.id]=st}
+  const blob=JSON.stringify({app:'DOPER',v:1,at:new Date().toISOString(),profiles:P,data});
+  const fname='DOPER_sauvegarde_'+iso(new Date())+'.json',file=new File([blob],fname,{type:'application/json'});
+  try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:'Sauvegarde DOPER'});return}}catch(e){if(e&&e.name==='AbortError')return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=fname;document.body.appendChild(a);a.click();
+  setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);
+}
+function importBackup(text){
+  let b;try{b=JSON.parse(text)}catch(e){}
+  if(!b||b.app!=='DOPER'||!b.profiles||!b.data){openSheet('<h3>Fichier non reconnu</h3><p class="lead">Choisis un fichier exporté depuis DOPER.</p><button class="cta" data-act="closeSheet">OK</button>');return}
+  const now=Date.now();
+  for(const id in b.data){const st=b.data[id];st._at=now;try{localStorage.setItem(lsKey(id),JSON.stringify(st))}catch(e){}}
+  for(const x of b.profiles.list)if(!P.list.some(y=>y.id===x.id))P.list.push({id:x.id,name:x.name});else P.list.find(y=>y.id===x.id).name=x.name;
+  saveProfiles();loadState();S.drafts=S.drafts||{};ui={tab:'settings',date:iso(new Date()),slot:0,sel:null};
+  openSheet(`<h3>Sauvegarde restaurée</h3><p class="lead">${Object.keys(b.data).length} profil(s) du ${esc(String(b.at||'').slice(0,10))} restauré(s).</p><button class="cta" data-act="closeSheet">OK</button>`);
+  if(C)cloudSync();
+}
 
 /* ---------- calendar ---------- */
 function weekIdx(dateStr){return Math.max(0,Math.floor((mondayOf(parse(dateStr))-parse(S.start))/(7*DAY_MS)+.01))}
@@ -1192,9 +1314,10 @@ function viewSettings(){
   <button class="ghost" data-act="profiles" style="margin-top:0">Changer de profil ou en ajouter un</button>
   <button class="ghost" data-act="share">Partager DOPER avec un ami</button>
   <button class="ghost" data-act="widget">Widget pour l’écran d’accueil</button></div>
+  ${cloudCard()}
   <button class="ghost" data-act="reset" style="color:var(--red);border-color:rgba(255,97,97,.3);margin-top:22px">Tout réinitialiser</button>
   ${P.list.length>1?'<button class="ghost" data-act="delProfile" style="color:var(--red);border-color:rgba(255,97,97,.3)">Supprimer ce profil</button>':''}
-  <div class="sync">${syncMsg||'Enregistré sur cet appareil'}</div>`;
+  ${C?'':`<div class="sync">${syncMsg||'Enregistré sur cet appareil'}</div>`}`;
   return h;
 }
 function onboarding(){
@@ -1206,6 +1329,7 @@ function onboarding(){
   <div class="srow"><label>Record 10 km<small>mm:ss</small></label><input data-set-10k inputmode="numeric" value="${mmss(S.p10*10)}"></div>
   <div class="srow"><label>Semaine du cycle<small>1 si tu démarres</small></label><div class="seg">${[1,2,3,4].map(n=>`<button class="${n===cw(iso(new Date()))?'on':''}" data-cw="${n}">${n}</button>`).join('')}</div></div></div>
   <button class="cta" data-act="start">Démarrer le programme</button>
+  <button class="ghost" data-act="cloud">J’ai déjà un compte : récupérer mes données</button>
   ${P.list.length>1?'<button class="ghost" data-act="profiles">Changer de profil</button>':''}</div>`;
 }
 
@@ -1253,9 +1377,16 @@ document.addEventListener('click',e=>{
   if(act==='confirmDelProfile'){
     const id=P.active;if(P.list.length<2)return;
     flushSave();try{localStorage.removeItem(lsKey(id))}catch(e){}
+    if(C)sbRest('DELETE','?profile_id=eq.'+encodeURIComponent(id)).catch(()=>{});
     P.list=P.list.filter(x=>x.id!==id);switchProfile(P.list[0].id);return;
   }
   if(act==='fit'){downloadFit(ds.id);return}
+  if(act==='cloud'){cloudSheet();return}
+  if(act==='cloudLogin'||act==='cloudSignup'){cloudAuth(act==='cloudSignup');return}
+  if(act==='cloudSync'){cloudSync();return}
+  if(act==='cloudOut'){C=null;saveCloud();cloudMsg='';render();return}
+  if(act==='backup'){exportBackup();return}
+  if(act==='restore'){$('#restorefile').click();return}
   if(act==='finish'){
     if(SESSIONS[ds.id].kind==='hyrox'){const t=parseMMSS($('#wodtime')?.value);if(t)draft(ui.date,ds.id).run.time=t}
     ui.sel=null;finish(ui.date,ds.id);return;
@@ -1281,6 +1412,7 @@ function readProfile(){
   const er=document.querySelector('[data-set-ergo]');if(er){const s=parseMMSS(er.value);S.ergo2k=s&&s>300?s:null}
 }
 document.addEventListener('change',e=>{
+  if(e.target.id==='restorefile'){const f=e.target.files&&e.target.files[0];if(f)f.text().then(importBackup);return}
   if(e.target.dataset.loadin){
     const v=parseFloat(String(e.target.value).replace(',','.').replace(/[^0-9.]/g,''));
     const x=draft(ui.date,e.target.dataset.id).items[e.target.dataset.loadin];
@@ -1316,6 +1448,8 @@ document.addEventListener('change',e=>{
 });
 
 boot();
+addEventListener('online',()=>cloudSync());
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&Date.now()-cloudLast>30000)cloudSync()});
 if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
 </body>

@@ -1,5 +1,5 @@
 // Bump VERSION à chaque mise en ligne pour forcer la mise à jour du cache.
-const VERSION = 'doper-v13';
+const VERSION = 'doper-v14';
 const CORE = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
@@ -17,6 +17,8 @@ self.addEventListener('activate', e => {
 self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET') return;
+  // Jamais de cache pour la base de données en ligne : toujours les données à jour.
+  if (new URL(req.url).hostname.endsWith('.supabase.co')) return;
   const put = res => {
     if (res && (res.ok || res.type === 'opaque')) {
       const copy = res.clone();
