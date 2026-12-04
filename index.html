@@ -101,11 +101,12 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--text);outline-o
 .stepper{display:flex;align-items:center;background:var(--card2);border-radius:999px;border:1px solid var(--line)}
 .stepper button{width:40px;height:40px;border-radius:50%;font-size:20px;font-weight:300}
 .stepper button:active{background:var(--line)}
-.sets{display:flex;gap:8px;flex-wrap:wrap}
+.sets{display:flex;gap:8px;flex-wrap:wrap;padding-bottom:4px}
 .set{width:42px;height:42px;border-radius:50%;background:var(--card2);border:1.5px dashed var(--faint);display:grid;place-items:center;font-weight:600;font-size:16px;color:var(--muted);position:relative}
 .set.done{background:var(--grad);border:0;color:var(--acc-ink)}
 .set.miss{background:transparent;border:1.5px solid var(--red);color:var(--red)}
 .set.sel{box-shadow:0 0 0 3px var(--bg),0 0 0 5px var(--text)}
+.set .sl{position:absolute;bottom:-7px;left:50%;transform:translateX(-50%);font-size:10px;font-weight:500;background:var(--card2);color:var(--text);border:1px solid var(--line);border-radius:999px;padding:0 5px;line-height:14px;white-space:nowrap}
 .set .plus{position:absolute;top:-4px;right:-4px;font-size:10px;background:var(--text);color:#000;border-radius:999px;padding:0 4px;line-height:14px}
 .repedit{display:flex;align-items:center;justify-content:space-between;margin-top:12px;background:var(--card2);border-radius:16px;padding:6px 6px 6px 14px;font-size:13px;color:var(--muted)}
 .tip{margin-top:12px;font-size:13px;color:var(--muted);border-left:2px solid var(--line);padding-left:10px}
@@ -1023,9 +1024,10 @@ function finish(d,id){
     const x=dr.items[it.f||it.h];
     if(it.f){
       const L=LIFTS[it.f],p=forcePresc(it,d),done=x.sets.map(v=>v??0);
-      const hits=done.filter(v=>v>=p.reps).length,miss=p.sets-hits;
+      // Une série réussie : les reps prévues à la charge prévue ou plus. Le 1RM estimé prend la meilleure série, charge réelle comprise.
+      const hits=done.filter((v,i)=>v>=p.reps&&setLoad(x,i)>=x.load).length,miss=p.sets-hits;
       const total=x.load+(L.bw?S.bw:0);
-      const e1=Math.max(...done.map(r=>epley(total,r)));
+      const e1=Math.max(...done.map((r,i)=>epley(setLoad(x,i)+(L.bw?S.bw:0),r)));
       let dt=0;
       if(w<4&&done.some(v=>v>0)){
         if(miss===0){dt=L.inc;if(done[done.length-1]>=p.reps+3)dt+=L.inc}
@@ -1046,7 +1048,7 @@ function finish(d,id){
       if(H.noLoad){st.last=done;lines.push([H.name,'Vise '+Math.min(H.hi,Math.min(...done)+1)+' '+(H.unit==='s'?'s':'reps')+' la prochaine fois']);return}
       const base=x.load,old=st.kg;
       let nk=base;
-      if(done.length>=x.sets.length&&done.every(v=>v>=H.hi)){nk=base+H.step;st.last=null}
+      if(done.length>=x.sets.length&&x.sets.every((v,i)=>v!=null&&v>=H.hi&&setLoad(x,i)>=base)){nk=base+H.step;st.last=null}
       else if(done.filter(v=>v<H.lo).length>=2){nk=Math.max(0,base-H.step);st.last=null}
       else st.last=done;
       st.kg=nk;delta.hyp[it.h]=nk-old;
@@ -1086,7 +1088,7 @@ function finish(d,id){
     S.hist.ski=(S.hist.ski||[]).filter(q=>q.d!==d);S.hist.ski.push({d,t:S.ski});
   }
   if(ses.kind==='hyrox'){lines.push(['WOD',(dr.run.time?mmss(dr.run.time):'Fait')+(dr.rpe?', effort '+dr.rpe+'/10':'')])}
-  const perf={};for(const ex in dr.items)perf[ex]={load:dr.items[ex].load,sets:dr.items[ex].sets.slice()};
+  const perf={};for(const ex in dr.items){perf[ex]={load:dr.items[ex].load,sets:dr.items[ex].sets.slice()};if(dr.items[ex].loads&&dr.items[ex].loads.some(v=>v!=null))perf[ex].loads=dr.items[ex].loads.slice()}
   S.logs[k]={d,id,delta,lastPrev,ergoWasNull,perf,run:{...dr.run},rpe:dr.rpe,at:Date.now()};
   if(skiPrev!==undefined)S.logs[k].skiPrev=skiPrev;
   touch();
@@ -1146,16 +1148,24 @@ function viewToday(){
   h+=`<button class="cta" data-act="finish" data-id="${id}">${S.logs[key(ui.date,id)]?'Réenregistrer la séance':'Terminer la séance'}</button>`;
   return h;
 }
+// Charge d'une série : celle modifiée pour cette série, sinon la charge de l'exercice.
+const setLoad=(x,i)=>x.loads&&x.loads[i]!=null?x.loads[i]:x.load;
+function loadStep(ex){return LIFTS[ex]?(LIFTS[ex].oly?1:2.5):(HYP[ex]&&HYP[ex].step)||2.5}
 function setsHTML(x,targetFn,id,exoId,unit){
   const sel=ui.sel&&ui.sel.ex===exoId?ui.sel.i:-1;
   let h=`<div class="sets">`;
   x.sets.forEach((v,i)=>{
     const t=targetFn(i);
     const cls=v==null?'':(v>=t.min?'done':'miss');
-    h+=`<button class="set ${cls}${i===sel?' sel':''}" data-set="${exoId}" data-i="${i}" data-id="${id}" aria-label="Série ${i+1}">${v==null?t.show:v}${t.amrap&&v==null?'<span class="plus">max</span>':''}</button>`;
+    const ld=x.load!=null&&x.loads&&x.loads[i]!=null&&x.loads[i]!==x.load?x.loads[i]:null;
+    h+=`<button class="set ${cls}${i===sel?' sel':''}" data-set="${exoId}" data-i="${i}" data-id="${id}" aria-label="Série ${i+1}${ld!=null?', '+kg(ld)+' kg':''}">${v==null?t.show:v}${t.amrap&&v==null?'<span class="plus">max</span>':''}${ld!=null?`<span class="sl">${kg(ld)}</span>`:''}</button>`;
   });
   h+=`</div>`;
-  if(sel>=0)h+=`<div class="repedit"><span>Série ${sel+1} : ${unit} réalisés</span><div class="stepper"><button data-rep="-1" data-ex="${exoId}" data-id="${id}">−</button><b class="num" style="min-width:34px;text-align:center;color:var(--text)">${x.sets[sel]??0}</b><button data-rep="1" data-ex="${exoId}" data-id="${id}">+</button></div></div>`;
+  if(sel>=0){
+    h+=`<div class="repedit"><span>Série ${sel+1} : ${unit} réalisés</span><div class="stepper"><button data-rep="-1" data-ex="${exoId}" data-id="${id}" aria-label="Moins de ${unit}">−</button><b class="num" style="min-width:34px;text-align:center;color:var(--text)">${x.sets[sel]??0}</b><button data-rep="1" data-ex="${exoId}" data-id="${id}" aria-label="Plus de ${unit}">+</button></div></div>`;
+    if(x.load!=null){const bw=LIFTS[exoId]&&LIFTS[exoId].bw;
+      h+=`<div class="repedit"><span>Charge de cette série</span><div class="stepper"><button data-sload="-1" data-ex="${exoId}" data-id="${id}" aria-label="Moins lourd">−</button><b class="num" style="min-width:62px;text-align:center;color:var(--text)">${bw?'+':''}${kg(setLoad(x,sel))} kg</b><button data-sload="1" data-ex="${exoId}" data-id="${id}" aria-label="Plus lourd">+</button></div></div>`;}
+  }
   return h;
 }
 function lastPerf(id,ex){
@@ -1166,7 +1176,10 @@ function lastPerf(id,ex){
 function prevHTML(id,ex,bw,unit){
   const p=lastPerf(id,ex);if(!p)return '';
   const dd=parse(p.d),reps=p.sets.filter(v=>v!=null);
-  return `<div class="prev"><span>Dernière fois, ${JOURS[dow(dd)].slice(0,3).toLowerCase()}. ${dd.getDate()}</span><span>${p.load!=null?`<b>${bw?'+':''}${kg(p.load)} kg</b>, `:''}${reps.length?reps.join(' ')+' '+unit:'non fait'}</span></div>`;
+  // Charges différentes selon les séries : on affiche reps et charge de chaque série.
+  const mixed=p.load!=null&&p.loads&&p.loads.some(v=>v!=null&&v!==p.load);
+  const detail=mixed?p.sets.map((v,i)=>v==null?null:v+'×'+kg(p.loads[i]??p.load)).filter(Boolean).join(', ')+' kg':(p.load!=null?`<b>${bw?'+':''}${kg(p.load)} kg</b>, `:'')+(reps.length?reps.join(' ')+' '+unit:'non fait');
+  return `<div class="prev"><span>Dernière fois, ${JOURS[dow(dd)].slice(0,3).toLowerCase()}. ${dd.getDate()}</span><span>${detail}</span></div>`;
 }
 function loadInput(ex,id,val,bw){
   return `<div class="load-wrap">${bw?'<span class="pre">+</span>':''}<input class="loadin" data-loadin="${ex}" data-id="${id}" inputmode="decimal" enterkeyhint="done" value="${kg(val)}" aria-label="Charge en kg"><span class="u">kg</span></div>`;
@@ -1537,6 +1550,8 @@ document.addEventListener('click',e=>{
     }
     ui.sel={ex:ds.set,i};touch();render();return;
   }
+  if(ds.sload){const x=draft(ui.date,ds.id).items[ds.ex],i=ui.sel.i;x.loads=x.loads||[];
+    const v=Math.max(0,Math.round((setLoad(x,i)+ +ds.sload*loadStep(ds.ex))*100)/100);x.loads[i]=v===x.load?null:v;touch();render();return}
   if(ds.rep){const x=draft(ui.date,ds.id).items[ds.ex],i=ui.sel.i;x.sets[i]=Math.max(0,(x.sets[i]??0)+ +ds.rep);touch();render();return}
   if(ds.load){const x=draft(ui.date,ds.id).items[ds.ex];x.load=Math.max(0,Math.round((x.load+ +ds.load)*100)/100);touch();render();return}
   if(ds.pace){const dr=draft(ui.date,ds.id);dr.run.pace+=+ds.pace;touch();render();return}
