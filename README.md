@@ -24,6 +24,18 @@ Les données sont stockées dans `localStorage` (clé `apex3`, conservée depuis
 
 Réglages → « Objectif force », par profil : discipline (Force athlétique, Haltérophilie, Streetlifting), 1RM visé par mouvement et date de compétition. Les mouvements de la discipline passent en principal dans les séances de force (`sessItems()`) : Force → squat, développé couché, soulevé de terre en 5 séries ; Street → tractions et dips lestés en tête du lundi ; Haltéro → snatch et clean (lundi), clean & jerk (mercredi), total = snatch + clean & jerk, avec un cycle dédié en séries courtes (`WAVE_OLY`). Les 10 derniers jours avant la compétition, moins de séries à même intensité. L'onglet Progrès affiche le total et chaque mouvement face à l'objectif.
 
+## Prépa ATHX
+
+Réglages → Programme → « Prépa ATHX », par profil (les autres profils gardent le programme hybride). Semaine en push / pull / legs, un seul entraînement par jour :
+
+- **Lundi Push** : push press / jerk (1RM au-dessus de la tête de la zone force), développé couché, dips lestés, incliné haltères, élévations latérales, triceps.
+- **Mardi 3 km + SkiErg** : fractionné à l'allure 3 km (Riegel depuis l'allure 10 km, ou objectif 3 km), puis relais de SkiErg calibrés sur un test de 10 min. Fichier Garmin pour la partie course.
+- **Mercredi Pull** : soulevé de terre (3RM), tractions lestées, rowing buste appuyé, soulevé de terre roumain, shrugs, face pull, curl marteau. Zone 2 en option.
+- **Jeudi Legs** : squat (2RM), fentes bulgares, hip thrust, leg curl, mollets debout.
+- **Samedi MetCon X** (rameur, DB ground-to-overhead, DB bench, sandbag squats et carry, burpees par-dessus le banc), en duo. **Dimanche** sortie longue.
+
+Phases calées sur la date de l'ATHX (`athxInfo()`) : base 4 semaines (cycle classique), spécifique 4 semaines (triples puis doubles lourds, `WAVE_SPEC`, simulation complète 2 semaines avant), affûtage (moins de séries, même intensité), semaine de course. L'onglet Progrès suit la zone force (1RM, 2RM, 3RM estimés), le 3 km et le SkiErg face aux objectifs.
+
 ## Objectif course
 
 Réglages → « Objectif course », par profil : distance (5 km, 10 km, semi, marathon), temps visé et date. Le fractionné change de format selon la distance, les allures visent l'objectif (au plus 6 s/km plus vite que le niveau estimé depuis l'allure 10 km, formule de Riegel), la sortie longue et la zone 2 s'allongent pour semi et marathon, et les 2 dernières semaines avant la course le volume baisse de 40 % (affûtage). Sans objectif, le programme vise le 10 km comme avant. L'onglet Progrès affiche l'estimation actuelle face au temps visé.

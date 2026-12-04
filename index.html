@@ -228,11 +228,12 @@ const LIFTS={
   dead:{name:'Soulevé de terre',inc:2.5,bw:false},
   snatch:{name:'Snatch',inc:1,bw:false,oly:true},
   clean:{name:'Clean',inc:1,bw:false,oly:true,noTotal:true},
-  cj:{name:'Clean & Jerk',inc:1,bw:false,oly:true}
+  cj:{name:'Clean & Jerk',inc:1,bw:false,oly:true},
+  pp:{name:'Push press / Jerk',inc:1.25,bw:false,athx:true}
 };
 // Haltéro : séries courtes et techniques, sans série au max.
 const WAVE_OLY={1:{sets:5,reps:3,pct:.75},2:{sets:5,reps:2,pct:.80},3:{sets:6,reps:1,pct:.86},4:{sets:3,reps:2,pct:.65}};
-const DEF_ORM={bench:105,ohp:55,pull:52.5,dip:70,squat:110,dead:120,snatch:60,clean:85,cj:80};
+const DEF_ORM={bench:105,ohp:55,pull:52.5,dip:70,squat:110,dead:120,snatch:60,clean:85,cj:80,pp:62.5};
 /* ---------- objectif force ---------- */
 const DISC={
   force:{label:'Force',long:'Force athlétique',lifts:['squat','bench','dead'],total:true},
@@ -241,7 +242,7 @@ const DISC={
 };
 const disc=()=>S.sgoal&&DISC[S.sgoal.disc]?S.sgoal.disc:null;
 // Mouvements affichés : les 6 de base, plus l'haltéro si c'est la discipline ou s'il a déjà été travaillé.
-const shownLifts=()=>Object.keys(LIFTS).filter(f=>!LIFTS[f].oly||disc()==='haltero'||(S.hist[f]&&S.hist[f].length));
+const shownLifts=()=>Object.keys(LIFTS).filter(f=>LIFTS[f].oly?disc()==='haltero'||(S.hist[f]&&S.hist[f].length):LIFTS[f].athx?S.prog==='athx'||(S.hist[f]&&S.hist[f].length):true);
 const oneRM=f=>S.tm[f]/.95-(LIFTS[f].bw?S.bw:0);
 function ensureLifts(){
   for(const k in LIFTS){
@@ -300,7 +301,10 @@ const HYP={
   curl_inc:{name:'Curl incliné haltères',s:3,lo:8,hi:12,step:2,kg:14,per:'par haltère'},
   hammer:{name:'Curl marteau',s:3,lo:10,hi:15,step:2,kg:16,per:'par haltère'},
   shrug:{name:'Shrugs haltères',s:3,lo:10,hi:15,step:2,kg:34,per:'par haltère'},
-  legs_raise:{name:'Relevés de jambes suspendu',s:3,lo:10,hi:15,noLoad:true,unit:'reps'}
+  legs_raise:{name:'Relevés de jambes suspendu',s:3,lo:10,hi:15,noLoad:true,unit:'reps'},
+  rdl:{name:'Soulevé de terre roumain',s:3,lo:6,hi:10,step:5,kg:90,tip:'Hanches loin derrière, dos neutre, étirement des ischios. Pas de série à l’échec.'},
+  row_cs:{name:'Rowing buste appuyé',s:4,lo:8,hi:12,step:2,kg:28,per:'par haltère',tip:'Poitrine sur le banc incliné, serre les omoplates 1 s en haut : épaisseur du dos.'},
+  calf_st:{name:'Mollets debout',s:4,lo:10,hi:15,step:5,kg:60,tip:'2 s en bas en étirement complet, montée explosive.'}
 };
 const SESSIONS={
   'force-haut':{name:'Force haut du corps',kind:'force',badge:'Force',items:[
@@ -315,7 +319,19 @@ const SESSIONS={
   'run-frac':{name:'Fractionné',kind:'run',badge:'Run'},
   'run-z2':{name:'Endurance zone 2',kind:'run',badge:'Run'},
   'run-long':{name:'Sortie longue',kind:'run',badge:'Run'},
-  'hyrox':{name:'WOD Hyrox',kind:'hyrox',badge:'Hyrox'}
+  'hyrox':{name:'WOD Hyrox',kind:'hyrox',badge:'Hyrox'},
+  'athx-push':{name:'Push',kind:'force',badge:'Force',items:[
+    {f:'pp',role:'main',tip:'Zone force ATHX (1RM épaulé au-dessus de la tête). Dip court, drive des jambes, verrouillage complet. En phase spécifique, teste le push jerk ou le split jerk sur les dernières séries : le jour J, garde le mouvement qui passe le plus lourd.'},
+    {f:'bench',role:'sec'},{f:'dip',role:'sec'},{h:'inc_db',s:3},{h:'lat'},{h:'tri'}]},
+  'athx-pull':{name:'Pull',kind:'force',badge:'Force',items:[
+    {f:'dead',role:'dead',tip:'Zone force ATHX (3RM). Entretien : lourd mais propre, jamais à l’échec.'},
+    {f:'pull',role:'sec'},{h:'row_cs'},{h:'rdl'},{h:'shrug'},{h:'face'},{h:'hammer'}]},
+  'athx-legs':{name:'Legs',kind:'force',badge:'Force',items:[
+    {f:'squat',role:'main',tip:'Zone force ATHX (2RM) et ton point faible : priorité de la semaine. Descente contrôlée, remontée explosive.'},
+    {h:'bulg'},{h:'hip',s:4},{h:'lcurl',s:4},{h:'calf_st'}]},
+  'athx-run':{name:'3 km + SkiErg',kind:'run',badge:'Run'},
+  'athx-metcon':{name:'MetCon X',kind:'hyrox',badge:'MetCon',items:[{h:'calf_st',s:3}]},
+  'athx-day':{name:'ATHX, jour J',kind:'hyrox',badge:'ATHX'}
 };
 const SCHEDULE=[
   [{id:'force-haut',slot:'Matin'},{id:'volume-haut',slot:'Soir'}],
@@ -326,6 +342,97 @@ const SCHEDULE=[
   [{id:'hyrox',slot:'Matin'},{id:'volume-dos',slot:'Soir'}],
   [{id:'run-long',slot:'Séance'}]
 ];
+const SCHEDULE_ATHX=[
+  [{id:'athx-push',slot:'Séance'}],
+  [{id:'athx-run',slot:'Séance'}],
+  [{id:'athx-pull',slot:'Séance'},{id:'run-z2',slot:'Option'}],
+  [{id:'athx-legs',slot:'Séance'}],
+  [],
+  [{id:'athx-metcon',slot:'Séance'}],
+  [{id:'run-long',slot:'Séance'}]
+];
+const weekSched=()=>S&&S.prog==='athx'?SCHEDULE_ATHX:SCHEDULE;
+/* ---------- prépa ATHX ---------- */
+// Phases calées sur la semaine de course : wtr = semaines avant la semaine de l'ATHX.
+// Base (wtr 9 à 6) : cycle classique. Spécifique (5 à 2) : triples puis doubles lourds, simulation à 2.
+// Affûtage (1) puis semaine de course (0).
+const WAVE_SPEC={
+  1:{sets:5,reps:3,pct:.85,name:'Spécifique, triples',rest:'3 min de récup'},
+  2:{sets:5,reps:2,pct:.88,name:'Spécifique, doubles',rest:'3 min de récup'},
+  3:{sets:4,reps:2,pct:.92,name:'Spécifique, doubles lourds',rest:'3 à 4 min de récup'}
+};
+const WAVE_TAPER={
+  1:{sets:3,reps:2,pct:.90,name:'Affûtage',rest:'3 min de récup, aucune série dure'},
+  0:{sets:2,reps:2,pct:.75,name:'Semaine de course',rest:'2 min de récup, juste de la vitesse'}
+};
+const ATHX_DEF='2027-02-13';
+function athxInfo(dateStr){
+  if(!S||S.prog!=='athx')return null;
+  const A=S.athx||{},race=parse(A.date||ATHX_DEF),d=parse(dateStr||iso(new Date()));
+  const wtr=Math.round((mondayOf(race)-mondayOf(d))/(7*DAY_MS)),daysTo=Math.round((race-d)/DAY_MS);
+  let phase='pre',w=null,wave=null,label='Avant la prépa';
+  if(wtr<0){phase='post';label='Après l’ATHX'}
+  else if(wtr>=6&&wtr<=9){phase='base';w=10-wtr;wave=WAVE[w];label='Phase de base, semaine '+w+' sur 4'}
+  else if(wtr>=2&&wtr<=5){phase='spec';w=Math.min(3,6-wtr);wave=WAVE_SPEC[w];label=wtr===2?'Phase spécifique, semaine de simulation':'Phase spécifique, semaine '+(6-wtr)+' sur 4'}
+  else if(wtr===1){phase='taper';w=3;wave=WAVE_TAPER[1];label='Affûtage'}
+  else if(wtr===0){phase='race';w=4;wave=WAVE_TAPER[0];label='Semaine de l’ATHX'}
+  return {wtr,daysTo,phase,w,wave,label,sim:wtr===2,race};
+}
+const PHASE_NAME={pre:'Démarrage',base:'Base',spec:'Spécifique',taper:'Affûtage',race:'Course',post:'Après'};
+// Semaines du bloc en cours, pour la frise des charges.
+function athxBlock(dateStr){
+  const a=athxInfo(dateStr);if(!a||!a.w)return null;
+  const span=a.phase==='base'?[9,8,7,6]:a.phase==='spec'?[5,4,3,2]:[1,0];
+  const off=dow(parse(dateStr)),rm=mondayOf(a.race);
+  return span.map(t=>({d:iso(addDays(rm,-7*t+off)),cur:t===a.wtr,label:a.phase==='base'?'S'+(10-t)+(t===6?' décharge':''):a.phase==='spec'?(t===2?'Simu':'S'+(6-t)):(t===1?'Affût.':'Course')}));
+}
+const athxTaper=dateStr=>{const a=athxInfo(dateStr);return !!a&&(a.phase==='taper'||a.phase==='race')};
+// 3 km du mardi : [reps, distance m, récup s, décalage s/km vs allure 3 km travaillée, consigne]
+const ATHX_RUN={
+  9:[6,500,90,-3,'Un peu plus vite que l’allure 3 km, relâché.'],
+  8:[5,600,90,-3,'Un peu plus vite que l’allure 3 km, régulier.'],
+  7:[4,800,120,0,'Allure 3 km visée.'],
+  6:[6,300,90,-8,'Décharge : vitesse relâchée, peu de volume.'],
+  5:[3,1000,120,-3,'Un peu plus vite que l’allure 3 km.'],
+  4:[2,1500,180,0,'Allure 3 km, très régulier.'],
+  3:[1,3000,0,0,'Test 3 km chrono, à fond. Puis SkiErg, jambes lourdes comme le jour J.'],
+  2:[4,400,90,-5,'Rappel de vitesse, la simulation est samedi.'],
+  1:[4,500,90,0,'Affûtage : allure 3 km, peu de volume.'],
+  0:[3,400,120,0,'Ouverture : jambes fraîches, aucune fatigue.']
+};
+// SkiErg en relais : [répétitions, effort s, récup s, décalage s/500 m vs base, consigne]
+const ATHX_SKI={
+  9:[8,60,60,-2,''],8:[10,60,60,-2,''],7:[12,45,45,-4,''],6:[6,60,60,3,'Décharge, technique.'],
+  5:[10,60,60,-3,''],4:[12,45,45,-5,''],3:[8,60,60,0,'Après le 3 km, comme le jour J.'],
+  2:[6,45,45,-4,''],1:[6,60,60,-2,'Affûtage.'],0:[4,30,30,-4,'Ouverture.']
+};
+const METCON={
+  9:'Technique + moteur, EMOM 24 min (6 tours) :\nmin 1 : 14 cal rameur\nmin 2 : 10 DB ground-to-overhead 20 kg\nmin 3 : 12 DB bench 20 kg\nmin 4 : 10 sandbag squats 50 kg\nApprends les mouvements, rythme constant.',
+  8:'3 tours, chrono (cap 25 min) :\n500 m rameur\n15 DB ground-to-overhead 20 kg\n15 DB bench 20 kg\n15 sandbag squats 50 kg\n30 m sandbag carry 50 kg\n10 burpees par-dessus le banc',
+  7:'AMRAP 20 min :\n250 m rameur\n12 DB ground-to-overhead\n12 DB bench\n12 sandbag squats\n20 m sandbag carry\n8 burpees par-dessus le banc',
+  6:'Décharge, 25 min en zone 2 :\n5 min rameur, 5 min SkiErg, 5 min course, 5 min rameur, 5 min SkiErg\npuis technique : 3 × 8 DB ground-to-overhead et 3 × 8 sandbag squats légers',
+  5:'Demi MetCon X en duo, chrono :\n1000 m rameur\n30 DB ground-to-overhead\n30 DB bench\n30 sandbag squats\n40 m sandbag carry\n20 burpees par-dessus le banc\n500 m rameur\nEn duo : un seul travaille à la fois, relais libres. Seul : tout faire.',
+  4:'5 tours, 3 min d’effort / 1 min 30 de repos :\n300 m rameur\n10 DB ground-to-overhead\n10 sandbag squats\nmax de burpees par-dessus le banc dans le temps restant',
+  3:'MetCon X complet en duo, chrono :\nl’enchaînement du jour J, dans l’ordre du rulebook 2027\n(rameur, DB ground-to-overhead, DB bench, sandbag squats, sandbag carry, burpees par-dessus le banc, rameur final).\nNotez qui fait quoi et où vous perdez du temps.',
+  2:'Simulation ATHX complète :\n1. Zone force (20 min) : 1RM au-dessus de la tête, 2RM squat, 3RM soulevé de terre\n2. 15 min de récup\n3. Zone endurance : 3 km, puis SkiErg en relais jusqu’à 24 min\n4. 15 min de récup\n5. MetCon X complet en duo\nNote tes charges, ton chrono 3 km et tes mètres de SkiErg.',
+  1:'Affûtage, MetCon court à allure course :\n2 tours, reps divisées par 2 :\n500 m rameur, 15 DB ground-to-overhead, 15 DB bench, 15 sandbag squats, 20 m carry, 10 burpees banc\nRelais propres, aucune série à l’échec.',
+  0:'Jour J, ATHX en duo.\nZone force : dans tes fenêtres de 1 min, ouvre vers 90 % pour assurer une barre, puis monte.\nZone endurance : 3 km, puis relais de SkiErg de 30 à 45 s.\nMetCon X : toi sur le cardio (rameur, carry, burpees), ton partenaire sur le lourd si la répartition est libre.\nMange 2 à 3 h avant, bois entre les zones.'
+};
+const athxKey=dateStr=>{const a=athxInfo(dateStr);return a&&a.wtr>=0&&a.wtr<=9?a.wtr:9};
+function skiPresc(dateStr){
+  const k=athxKey(dateStr);
+  if(!S.ski)return {test:true,t:'Test 10 min',n:'10 min au maximum sur le SkiErg, allure régulière. Note la moyenne par 500 m : elle calibre tes relais.'};
+  const [reps,on,off,dl,note]=ATHX_SKI[k];
+  return {t:reps+' × '+(on>=60?on/60+' min':on+' s'),reps,on,off,a:S.ski+dl,r:(off>=60?off/60+' min':off+' s')+' repos',n:(note?note+' ':'')+'En duo : un travaille, l’autre récupère, comme les relais du jour J.'};
+}
+// Estimations zone force : 2RM et 3RM d'après le 1RM (Epley).
+function athxStrength(){
+  return [
+    {k:'s2oh',name:'Au-dessus de la tête, 1RM',cur:oneRM('pp')},
+    {k:'sq2',name:'Squat, 2RM',cur:oneRM('squat')/(1+2/30)},
+    {k:'dl3',name:'Soulevé de terre, 3RM',cur:oneRM('dead')/(1+3/30)}
+  ];
+}
 const WODS={
   1:'4 tours, chrono :\n1 km course à allure 10 km + 15 s\n20 wall balls\n15 burpees broad jump\n250 m rameur',
   2:'EMOM 30 min (6 tours de 5 stations) :\nmin 1 — 12 cal rameur\nmin 2 — 15 m sled push lourd (ou 20 fentes sac 20 kg)\nmin 3 — 15 wall balls\nmin 4 — 200 m course\nmin 5 — 50 m farmer carry 2 × 24 kg',
@@ -450,7 +557,8 @@ function doperWidget(CFG){
   top.addSpacer(6);
   const brand=top.addText('DOPER');brand.font=Font.heavySystemFont(13);brand.textColor=lime;
   top.addSpacer();
-  const wl=top.addText(rest?(small?CFG.days[dow].slice(0,3)+'.':CFG.days[dow]):'S'+cw+'/4');wl.font=Font.mediumSystemFont(11);wl.textColor=muted;
+  let jj=null;if(CFG.race){const[ry,rm,rd]=CFG.race.split('-').map(Number);const n=Math.round((new Date(ry,rm-1,rd)-new Date(now.getFullYear(),now.getMonth(),now.getDate()))/864e5);if(n>=0)jj=n?'J-'+n:'Jour J'}
+  const wl=top.addText(jj||(rest?(small?CFG.days[dow].slice(0,3)+'.':CFG.days[dow]):'S'+cw+'/4'));wl.font=Font.mediumSystemFont(11);wl.textColor=muted;
   w.addSpacer(8);
   if(rest){
     const t=w.addText('Repos');t.font=Font.boldSystemFont(small?20:22);t.textColor=white;
@@ -461,7 +569,7 @@ function doperWidget(CFG){
       const t=w.addText(small&&x.short?x.short:x.name);t.font=Font.boldSystemFont(small?14:17);t.textColor=white;t.lineLimit=small&&list.length>1?1:small?2:1;t.minimumScaleFactor=small?.65:.75;
       if(i<shown.length-1)w.addSpacer(4);
     });
-    if(!small){const ph=w.addText(CFG.waves[cw-1]);ph.font=Font.systemFont(11);ph.textColor=lime;}
+    if(!small){const ph=w.addText(CFG.race?'Prépa ATHX':CFG.waves[cw-1]);ph.font=Font.systemFont(11);ph.textColor=lime;}
   }
   w.addSpacer();
   const q=w.addText(quote);q.font=Font.italicSystemFont(small?11:12);q.textColor=muted;q.lineLimit=small&&list.length>1?2:small?3:2;q.minimumScaleFactor=.8;
@@ -470,12 +578,13 @@ function doperWidget(CFG){
   if(config.runsInWidget)Script.setWidget(w);else w.presentMedium();
   Script.complete();
 }
-const WIDGET_SHORT={'force-haut':'Force haut','volume-haut':'Volume haut','force-bas':'Force bas','ergo-renfo':'Rameur + renfo','volume-dos':'Volume dos','run-frac':'Fractionné','run-z2':'Zone 2','run-long':'Sortie longue','hyrox':'WOD Hyrox'};
+const WIDGET_SHORT={'athx-push':'Push','athx-pull':'Pull','athx-legs':'Legs','athx-run':'3 km + SkiErg','athx-metcon':'MetCon X','athx-day':'ATHX','force-haut':'Force haut','volume-haut':'Volume haut','force-bas':'Force bas','ergo-renfo':'Rameur + renfo','volume-dos':'Volume dos','run-frac':'Fractionné','run-z2':'Zone 2','run-long':'Sortie longue','hyrox':'WOD Hyrox'};
 function widgetScript(){
   const url=location.href.split('#')[0].split('?')[0].replace(/index\.html$/,'');
   const CFG={name:profName(),start:S.start,url,days:JOURS,
     waves:[1,2,3,4].map(n=>'Semaine '+n+', '+WAVE[n].name.toLowerCase()),
-    schedule:SCHEDULE.map(l=>l.map(x=>({slot:x.slot,name:SESSIONS[x.id].name,short:WIDGET_SHORT[x.id]})))};
+    race:S.prog==='athx'?((S.athx&&S.athx.date)||ATHX_DEF):null,
+    schedule:weekSched().map(l=>l.map(x=>({slot:x.slot,name:SESSIONS[x.id].name,short:WIDGET_SHORT[x.id]})))};
   return `// DOPER, widget écran d'accueil pour l'app Scriptable.\n// Généré pour ${CFG.name}. Si tu changes la semaine du cycle dans DOPER, recopie le script.\nconst CFG=${JSON.stringify(CFG)};\n(${doperWidget.toString()})(CFG);\n`;
 }
 async function copyWidget(){
@@ -501,26 +610,34 @@ function touch(){S._at=Date.now();save()}
 
 /* ---------- calendar ---------- */
 function weekIdx(dateStr){return Math.max(0,Math.floor((mondayOf(parse(dateStr))-parse(S.start))/(7*DAY_MS)+.01))}
-function cw(dateStr){return weekIdx(dateStr)%4+1}
+function cw(dateStr){const a=athxInfo(dateStr);if(a&&a.w)return a.w;return weekIdx(dateStr)%4+1}
+function waveOf(f,dateStr){const L=LIFTS[f],a=athxInfo(dateStr);if(L&&L.oly)return WAVE_OLY[cw(dateStr)];return (a&&a.wave)||WAVE[cw(dateStr)]}
 function cycleN(dateStr){return Math.floor(weekIdx(dateStr)/4)+1}
-function sessionsOf(dateStr){return SCHEDULE[dow(parse(dateStr))]}
+function sessionsOf(dateStr){
+  const a=athxInfo(dateStr),i=dow(parse(dateStr));
+  if(a&&dateStr===iso(a.race))return [{id:'athx-day',slot:'Course'}];
+  if(a&&a.phase==='race'&&dateStr>iso(a.race))return [];// après la course : repos
+  return weekSched()[i];
+}
 const key=(d,id)=>d+'|'+id;
 
 /* ---------- prescriptions ---------- */
 function forcePresc(it,dateStr){
-  const L=LIFTS[it.f],w=(L.oly?WAVE_OLY:WAVE)[cw(dateStr)];
+  const L=LIFTS[it.f],w=waveOf(it.f,dateStr);
   let sets=w.sets;
   if(it.role==='sec')sets=Math.max(3,w.sets-1);
   if(it.role==='dead')sets=3;
   const sg=sgoalInfo(dateStr),taper=sg&&sg.taper&&DISC[sg.d].lifts.includes(it.f);
   if(taper)sets=Math.max(2,sets-2);// affûtage avant la compétition
-  const total=S.tm[it.f]*w.pct;
+  if(it.role==='sec'||it.role==='dead')sets=Math.min(sets,w.sets);
+  const total=S.tm[it.f]*w.pct,at=athxTaper(dateStr);
   let load=L.bw?Math.max(0,r25(total-S.bw)):L.oly?Math.round(total):r25(total);
-  return {sets,reps:w.reps,load,amrap:cw(dateStr)<4&&!L.oly&&!taper,bw:L.bw,taper};
+  return {sets,reps:w.reps,load,amrap:cw(dateStr)<4&&!L.oly&&!taper&&!at,bw:L.bw,taper:taper||at};
 }
-function hypPresc(id,dateStr){
-  const H=HYP[id],st=hypState(id),de=cw(dateStr)===4;
-  let sets=de?Math.max(2,H.s-1):H.s;
+function hypPresc(id,dateStr,s0){
+  const H=HYP[id],st=hypState(id),de=cw(dateStr)===4,hs=s0||H.s;
+  let sets=de?Math.max(2,hs-1):hs;
+  if(!de&&athxTaper(dateStr))sets=Math.max(2,hs-1);// affûtage : moins de séries, même charge
   let load=H.noLoad?null:(de?roundTo(st.kg*.85,H.step):st.kg);
   let target=H.lo;
   if(st.last&&st.last.length){target=Math.min(H.hi,Math.min(...st.last)+1)}
@@ -561,8 +678,15 @@ function goalInfo(dateStr){
 }
 function recLbl(r){return Math.floor(r/60)+"'"+(r%60?String(r%60).padStart(2,'0'):'')+' trot'}
 function runPresc(id,dateStr){
-  const w=cw(dateStr),p=S.p10,gi=goalInfo(dateStr),tp=gi.taper?.6:1;
-  const tap=gi.taper?' Affûtage avant ta course : volume réduit.':'';
+  const w=cw(dateStr),p=S.p10,gi=goalInfo(dateStr),at=athxTaper(dateStr),tp=gi.taper||at?.6:1;
+  const tap=gi.taper?' Affûtage avant ta course : volume réduit.':at?' Affûtage ATHX : volume réduit.':'';
+  if(id==='athx-run'){
+    const [reps,dist,rec,off,n]=ATHX_RUN[athxKey(dateStr)];
+    const cur=predict(3)/3,T=S.athx&&S.athx.targets&&S.athx.targets.run3k,gp=T?T/3:null;
+    const rp=gp?Math.min(cur,Math.max(gp,cur-6)):cur,a=rp+off,km=reps*dist/1000+4;
+    return {t:reps===1?'3 km chrono':reps+' × '+dist+' m',reps,dist,rec,a,r:reps===1?'—':recLbl(rec),v:'≈ '+kg(Math.round(km))+' km',n,
+      warm:"15' footing + 4 lignes droites, puis le SkiErg directement après",adapt:true};
+  }
   if(id==='run-frac'){
     let [reps,dist,rec,off,n]=FRAC[gi.key][w];
     reps=Math.max(2,Math.ceil(reps*tp));
@@ -571,8 +695,9 @@ function runPresc(id,dateStr){
       warm:"15' footing + 4 lignes droites, 10' retour au calme",adapt:true};
   }
   if(id==='run-z2'){
-    const m=Math.round(Z2MIN[gi.key][w]*tp/5)*5;
-    return {t:m+' min',min:m,a:p+80,a2:p+100,v:'≈ '+Math.round(m*60/(p+90))+' km',n:'Tu dois pouvoir parler en phrases complètes.'+tap};
+    const ax=S.prog==='athx',m=ax?Math.round([35,40,40,30][w-1]*tp/5)*5:Math.round(Z2MIN[gi.key][w]*tp/5)*5;
+    const opt=ax?' Optionnel, à un autre moment que le Pull. Pas le temps de revenir ? Enchaîne 20 à 25 min faciles juste après le Pull.':'';
+    return {t:m+' min',min:m,a:p+80,a2:p+100,v:'≈ '+Math.round(m*60/(p+90))+' km',n:'Tu dois pouvoir parler en phrases complètes.'+opt+tap};
   }
   const km=Math.round(LONG[gi.key][w]*tp*2)/2;
   const n=gi.key==='marathon'&&!gi.taper&&w<4&&gi.gp?'Facile, puis les 5 derniers km à ton allure marathon ('+pace(Math.max(gi.gp,gi.rp))+'/km).':'Facile du début à la fin. Les 2 derniers km peuvent être un peu plus vifs.';
@@ -645,7 +770,13 @@ function runWorkout(id,dateStr){
   const p=runPresc(id,dateStr),w=cw(dateStr),d=parse(dateStr);
   const tag=`DOPER ${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')}`;
   const easy=[p.a2?p.a2:S.p10+115,S.p10+80];
-  if(id==='run-frac'){
+  if(id==='athx-run'&&p.reps===1){
+    return {name:`${tag} 3 km chrono`,steps:[
+      {name:'Echauffement',intensity:'warmup',time:15*60,notes:'Footing facile, puis 4 lignes droites'},
+      {name:'Lignes droites',intensity:'active',notes:'4 accélérations progressives, Lap pour passer',dist:null},
+      {name:'3 km chrono',intensity:'active',dist:3000,pace:[p.a+5,p.a-5],notes:p.n}]};
+  }
+  if(id==='run-frac'||id==='athx-run'){
     return {name:`${tag} ${p.reps}x${p.dist}m`,steps:[
       {name:'Echauffement',intensity:'warmup',time:15*60,notes:'Footing facile, puis 4 lignes droites'},
       {name:'Lignes droites',intensity:'active',notes:'4 accélérations progressives, Lap pour passer',dist:null},
@@ -659,7 +790,7 @@ function runWorkout(id,dateStr){
 }
 async function downloadFit(id){
   const wk=runWorkout(id,ui.date),bytes=fitWorkout(wk.name,wk.steps);
-  const fname=`DOPER_${ui.date}_${id.replace('run-','')}.fit`;
+  const fname=`DOPER_${ui.date}_${id.replace('run-','').replace('athx-run','3km')}.fit`;
   const file=new File([bytes],fname,{type:'application/octet-stream'});
   try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:wk.name});return}}catch(e){if(e&&e.name==='AbortError')return}
   const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=fname;document.body.appendChild(a);a.click();
@@ -680,15 +811,17 @@ function draft(d,id){
     const ses=SESSIONS[id],dr={items:{},run:{},rpe:null};
     sessItems(id).forEach(it=>{
       if(it.f){const p=forcePresc(it,d);dr.items[it.f]={load:p.load,sets:Array(p.sets).fill(null)}}
-      else{const p=hypPresc(it.h,d);dr.items[it.h]={load:p.load,sets:Array(p.sets).fill(null)}}
+      else{const p=hypPresc(it.h,d,it.s);dr.items[it.h]={load:p.load,sets:Array(p.sets).fill(null)}}
     });
     if(ses.kind==='run'){const p=runPresc(id,d);dr.run.pace=Math.round(p.a)}
+    if(id==='athx-run'){const p=skiPresc(d);dr.run.ski=p.test?120:Math.round(p.a)}
     if(ses.kind==='ergo'){const p=ergoPresc(d);dr.run.ergo=p.test?480:Math.round(p.a)}
     S.drafts[k]=dr;
   }
   // Discipline changée depuis : on complète les mouvements manquants.
   const dr=S.drafts[k];
-  sessItems(id).forEach(it=>{const x=it.f||it.h;if(!dr.items[x]){const p=it.f?forcePresc(it,d):hypPresc(it.h,d);dr.items[x]={load:p.load,sets:Array(p.sets).fill(null)}}});
+  if(id==='athx-run'&&dr.run.ski==null){const p=skiPresc(d);dr.run.ski=p.test?120:Math.round(p.a)}
+  sessItems(id).forEach(it=>{const x=it.f||it.h;if(!dr.items[x]){const p=it.f?forcePresc(it,d):hypPresc(it.h,d,it.s);dr.items[x]={load:p.load,sets:Array(p.sets).fill(null)}}});
   return dr;
 }
 
@@ -703,7 +836,7 @@ function applyDelta(dl,sign){
 function finish(d,id){
   const k=key(d,id),ses=SESSIONS[id],dr=draft(d,id),w=cw(d);
   const prev=S.logs[k];
-  if(prev){applyDelta(prev.delta,-1);if(prev.ergoWasNull&&ses.kind==='ergo')S.ergo2k=null;if(prev.lastPrev)for(const h in prev.lastPrev)hypState(h).last=prev.lastPrev[h];}
+  if(prev){applyDelta(prev.delta,-1);if(prev.ergoWasNull&&ses.kind==='ergo')S.ergo2k=null;if('skiPrev' in prev)S.ski=prev.skiPrev;if(prev.lastPrev)for(const h in prev.lastPrev)hypState(h).last=prev.lastPrev[h];}
   const delta={tm:{},hyp:{},p10:0,ergo:0},lines=[],lastPrev={};
   sessItems(id).forEach(it=>{
     const x=dr.items[it.f||it.h];
@@ -718,7 +851,7 @@ function finish(d,id){
         else if(miss>=2)dt=-2*L.inc;
         const catchUp=e1*.92-(S.tm[it.f]+dt);
         if(catchUp>0)dt+=Math.round(catchUp/L.inc)*L.inc;
-        if(miss===0&&x.load>p.load){const need=total/(L.oly?WAVE_OLY:WAVE)[w].pct;if(need>S.tm[it.f]+dt)dt=need-S.tm[it.f];}
+        if(miss===0&&x.load>p.load){const need=total/waveOf(it.f,d).pct;if(need>S.tm[it.f]+dt)dt=need-S.tm[it.f];}
       }
       if(done.some(v=>v>0)){S.hist[it.f]=(S.hist[it.f]||[]).filter(q=>q.d!==d);S.hist[it.f].push({d,e1:Math.round(e1*10)/10});}
       S.tm[it.f]+=dt;delta.tm[it.f]=dt;
@@ -761,9 +894,20 @@ function finish(d,id){
     }
     if(S.ergo2k){S.hist.ergo=(S.hist.ergo||[]).filter(q=>q.d!==d);S.hist.ergo.push({d,t:S.ergo2k});}
   }
+  let skiPrev;
+  if(id==='athx-run'&&dr.run.ski){
+    skiPrev=S.ski??null;const sp=skiPresc(d);
+    if(sp.test){S.ski=dr.run.ski;lines.push(['SkiErg, base 500 m',mmss(S.ski)+' enregistré, tes relais sont calibrés'])}
+    else if(dr.rpe){
+      let ds=0;if(dr.run.ski<=sp.a+1&&dr.rpe<=7)ds=-1;else if(dr.run.ski>sp.a+3||dr.rpe>=9)ds=1;
+      S.ski+=ds;lines.push(['SkiErg, base 500 m',mmss(S.ski)+(ds<0?', en progrès':ds>0?', ajusté':', stable')]);
+    }
+    S.hist.ski=(S.hist.ski||[]).filter(q=>q.d!==d);S.hist.ski.push({d,t:S.ski});
+  }
   if(ses.kind==='hyrox'){lines.push(['WOD',(dr.run.time?mmss(dr.run.time):'Fait')+(dr.rpe?', effort '+dr.rpe+'/10':'')])}
   const perf={};for(const ex in dr.items)perf[ex]={load:dr.items[ex].load,sets:dr.items[ex].sets.slice()};
   S.logs[k]={d,id,delta,lastPrev,ergoWasNull,perf,run:{...dr.run},rpe:dr.rpe,at:Date.now()};
+  if(skiPrev!==undefined)S.logs[k].skiPrev=skiPrev;
   touch();
   openSheet(`<h3>Séance enregistrée</h3><p class="lead">${esc(ses.name)}, ${JOURS[dow(parse(d))].toLowerCase()} ${parse(d).getDate()} ${MOIS[parse(d).getMonth()]}. Voici ce qui change pour la suite.</p>${lines.map(l=>`<div class="chgline"><span>${esc(l[0])}</span><span>${esc(l[1])}</span></div>`).join('')}<button class="cta" data-act="closeSheet">Continuer</button>`);
 }
@@ -784,13 +928,19 @@ function strip(){
   const mon=mondayOf(parse(ui.date)),today=iso(new Date());
   let h='';
   for(let i=0;i<7;i++){
-    const d=iso(addDays(mon,i)),ss=SCHEDULE[i];
+    const d=iso(addDays(mon,i)),ss=sessionsOf(d);
     const dots=ss.map(s=>`<span class="${S.logs[key(d,s.id)]?'ok':''}"></span>`).join('');
     h+=`<button class="day${d===ui.date?' sel':''}${d===today?' today':''}" data-date="${d}" aria-label="${JOURS[i]} ${addDays(mon,i).getDate()}"><i>${J1[i]}</i><b class="num">${addDays(mon,i).getDate()}</b><div class="dots">${dots}</div></button>`;
   }
   return `<div class="strip"><button class="arrow" data-week="-1" aria-label="Semaine précédente">‹</button><div class="days">${h}</div><button class="arrow" data-week="1" aria-label="Semaine suivante">›</button></div>`;
 }
 function hero(){
+  const a=athxInfo(ui.date);
+  if(a){
+    const jj=a.daysTo>0?'J-'+a.daysTo:a.daysTo===0?'Jour J':'Terminé';
+    const sub=a.phase==='pre'?'La prépa démarre le '+(d=>d.getDate()+' '+MOIS[d.getMonth()])(addDays(mondayOf(a.race),-63))+'. Cette semaine : prise en main.':a.phase==='post'?'Bravo. Choisis la suite dans Réglages.':(a.wave?a.wave.name+'. ':'')+'Les charges suivent tes séances réelles.';
+    return `<div class="hero"><div class="hero-ic"><svg viewBox="0 0 24 24" fill="var(--lime)" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg></div><div><b>ATHX ${jj}, ${a.label.charAt(0).toLowerCase()+a.label.slice(1)}</b><span>${sub}</span></div></div>`;
+  }
   const w=cw(ui.date),W=WAVE[w];
   return `<div class="hero"><div class="hero-ic"><svg viewBox="0 0 24 24" fill="var(--lime)" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg></div><div><b>Semaine ${w} sur 4, ${W.name.toLowerCase()}</b><span>Cycle ${cycleN(ui.date)}. Les charges suivent tes séances réelles.</span></div></div>`;
 }
@@ -806,9 +956,10 @@ function viewToday(){
   if(S.logs[key(ui.date,id)])h+=`<div class="done-banner"><div class="ok">✓</div><div><b style="font-weight:500">Séance terminée</b><div style="font-size:13px;color:var(--muted)">Tu peux corriger et réenregistrer, la progression se recalcule.</div></div></div>`;
   h+=`<div class="sec"><h2>${ses.name}</h2><small>${list.length===1?JOURS[dow(parse(ui.date))]:list[ui.slot].slot}</small></div>`;
   if(ses.kind==='run')h+=runCard(id);
+  if(id==='athx-run')h+=skiCard(id);
   if(ses.kind==='ergo')h+=ergoCard();
   if(ses.kind==='hyrox')h+=hyroxCard(id);
-  sessItems(id).forEach(it=>{h+=it.f?forceCard(it,id):hypCard(it.h,id)});
+  sessItems(id).forEach(it=>{h+=it.f?forceCard(it,id):hypCard(it.h,id,it.s)});
   h+=`<button class="cta" data-act="finish" data-id="${id}">${S.logs[key(ui.date,id)]?'Réenregistrer la séance':'Terminer la séance'}</button>`;
   return h;
 }
@@ -839,6 +990,15 @@ function loadInput(ex,id,val,bw){
 }
 function cycleHTML(it,id){
   const w=cw(ui.date),L=LIFTS[it.f];let h='';
+  const blk=athxBlock(ui.date);
+  if(blk){
+    for(const b of blk){
+      const log=S.logs[key(b.d,id)],dr=S.drafts[key(b.d,id)];
+      const val=(log&&log.perf&&log.perf[it.f])?log.perf[it.f].load:(b.cur&&dr&&dr.items[it.f])?dr.items[it.f].load:forcePresc(it,b.d).load;
+      h+=`<div class="cyc${b.cur?' now':b.d<ui.date?' past':''}"><small>${b.label}</small><b class="num">${L.bw?'+':''}${kg(val)}</b></div>`;
+    }
+    return `<div class="cycle">${h}</div>`;
+  }
   for(let i=1;i<=4;i++){
     const d=iso(addDays(parse(ui.date),7*(i-w)));
     const log=S.logs[key(d,id)];
@@ -851,7 +1011,7 @@ function cycleHTML(it,id){
   return `<div class="cycle">${h}</div>`;
 }
 function forceCard(it,id){
-  const p=forcePresc(it,ui.date),L=LIFTS[it.f],x=draft(ui.date,id).items[it.f],W=WAVE[cw(ui.date)];
+  const p=forcePresc(it,ui.date),L=LIFTS[it.f],x=draft(ui.date,id).items[it.f],W={rest:WAVE[cw(ui.date)].rest,...waveOf(it.f,ui.date)};
   const T=disc()&&S.sgoal.targets?S.sgoal.targets[it.f]:null;
   const gl=T?`<div class="tip" style="border-left-color:var(--lime)">Objectif ${L.bw?'+':''}${kg(T)} kg, actuel ${L.bw?'+':''}${kg(r25(oneRM(it.f)))} kg${p.taper?' · affûtage':''}</div>`:'';
   const changed=x.load!==p.load;
@@ -862,8 +1022,8 @@ function forceCard(it,id){
   ${cycleHTML(it,id)}
   ${gl}${it.tip?`<div class="tip">${it.tip}</div>`:''}</div>`;
 }
-function hypCard(hid,id){
-  const H=HYP[hid],p=hypPresc(hid,ui.date),x=draft(ui.date,id).items[hid];
+function hypCard(hid,id,s0){
+  const H=HYP[hid],p=hypPresc(hid,ui.date,s0),x=draft(ui.date,id).items[hid];
   const unit=H.unit==='s'?'secondes':'reps';
   let loadBlock='';
   if(!H.noLoad){
@@ -901,19 +1061,29 @@ function ergoCard(){
   <div class="field"><span>${lbl}</span><div class="stepper"><button data-ergo="${p.test?5:1}" aria-label="Plus lent">−</button><b class="num" style="min-width:56px;text-align:center">${mmss(dr.run.ergo)}</b><button data-ergo="${p.test?-5:-1}" aria-label="Plus rapide">+</button></div></div>
   ${p.test?'':rpeHTML(dr,id)}</div><div class="sec"><h2>Renfo coureur</h2><small>3 tours possibles</small></div>`;
 }
+function skiCard(id){
+  const p=skiPresc(ui.date),dr=draft(ui.date,id);
+  return `<div class="card"><div class="ex-top"><div class="ex-name">SkiErg en relais</div><span class="badge b-hyrox">Moteur</span></div>
+  <div class="run-big num">${p.t}</div><div class="ex-meta">${p.n}</div>
+  ${p.test?'':`<div class="grid3"><div class="stat"><b class="num">${mmss(p.a)}</b><small>par 500 m</small></div><div class="stat"><b class="num">${p.r}</b><small>récup</small></div><div class="stat"><b class="num">${mmss(S.ski)}</b><small>base 500 m</small></div></div>`}
+  <div class="field"><span>Moyenne par 500 m</span><div class="stepper"><button data-ski="1" data-id="${id}" aria-label="Plus lent">−</button><b class="num" style="min-width:56px;text-align:center">${mmss(dr.run.ski)}</b><button data-ski="-1" data-id="${id}" aria-label="Plus rapide">+</button></div></div>
+  <div class="tip">L’effort ressenti noté plus haut vaut pour toute la séance.</div></div>`;
+}
 function hyroxCard(id){
-  const dr=draft(ui.date,id);
-  return `<div class="card"><div class="ex-top"><div class="ex-name">WOD de la semaine</div><span class="badge b-hyrox">Hyrox</span></div>
-  <div class="wod">${WODS[cw(ui.date)]}</div>
+  const dr=draft(ui.date,id),ax=id==='athx-metcon'||id==='athx-day';
+  const wod=id==='athx-day'?METCON[0]:ax?METCON[athxKey(ui.date)]:WODS[cw(ui.date)];
+  return `<div class="card"><div class="ex-top"><div class="ex-name">${ax?'MetCon de la semaine':'WOD de la semaine'}</div><span class="badge b-hyrox">${ax?'MetCon':'Hyrox'}</span></div>
+  <div class="wod">${wod}</div>${ax?'<div class="tip">Sans gants, sangles ni grip, comme le jour J. Avec ton partenaire au moins une semaine sur deux.</div>':''}
   <div class="field"><span>Chrono (mm:ss)</span><input id="wodtime" inputmode="numeric" placeholder="00:00" value="${dr.run.time?mmss(dr.run.time):''}" style="width:96px;background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:9px 10px;text-align:right"></div>
   ${rpeHTML(dr,id)}</div>`;
 }
 function viewWeek(){
   const mon=mondayOf(parse(ui.date));let h=header();
-  h+=`<div class="sec"><h2>Semaine ${cw(ui.date)} sur 4</h2><small>du ${mon.getDate()} ${MOIS[mon.getMonth()]}</small></div>`;
+  const ax=athxInfo(ui.date);
+  h+=`<div class="sec"><h2>${ax?PHASE_NAME[ax.phase]+(ax.w&&ax.phase!=='taper'&&ax.phase!=='race'?', S'+(ax.sim?'imu':ax.phase==='base'?ax.w:6-ax.wtr):''):'Semaine '+cw(ui.date)+' sur 4'}</h2><small>du ${mon.getDate()} ${MOIS[mon.getMonth()]}</small></div>`;
   let done=0,total=0;
-  SCHEDULE.forEach((ss,i)=>{
-    const d=iso(addDays(mon,i));
+  [0,1,2,3,4,5,6].forEach(i=>{
+    const d=iso(addDays(mon,i)),ss=sessionsOf(d);
     h+=`<button class="card" style="width:100%;text-align:left;display:block" data-goto="${d}"><div class="ex-top"><div><div class="ex-name">${JOURS[i]} ${addDays(mon,i).getDate()}</div><div class="ex-meta">${ss.length?ss.map(s=>{total++;const ok=S.logs[key(d,s.id)];if(ok)done++;return (ok?'✓ ':'')+SESSIONS[s.id].name}).join(', '):'Repos'}</div></div>${ss.length?`<span class="badge ${ss.every(s=>S.logs[key(d,s.id)])?'b-force':'b-run'}">${ss.filter(s=>S.logs[key(d,s.id)]).length}/${ss.length}</span>`:''}</div></button>`;
   });
   h+=`<div class="sync">${done} séance${done>1?'s':''} sur ${total} cette semaine</div>`;
@@ -926,7 +1096,7 @@ function spark(arr,get,invert){
   return `<svg viewBox="0 0 100 40" preserveAspectRatio="none"><polyline points="${pts.map(p=>p.join(',')).join(' ')}" fill="none" stroke="var(--lime)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>`;
 }
 function viewProgress(){
-  let h=header()+sgoalProgress()+`<div class="sec"><h2>Force</h2><small>1RM estimé</small></div><div class="pgrid">`;
+  let h=header()+athxProgress()+sgoalProgress()+`<div class="sec"><h2>Force</h2><small>1RM estimé</small></div><div class="pgrid">`;
   for(const f of shownLifts()){
     const L=LIFTS[f],one=S.tm[f]/.95-(L.bw?S.bw:0),start=S.orm[f];
     const diff=Math.round((one-start)*10)/10;
@@ -934,7 +1104,8 @@ function viewProgress(){
   }
   h+=`</div><div class="sec"><h2>Moteur</h2><small>calculé sur tes séances</small></div><div class="pgrid">`;
   h+=`<div class="pcard"><small>Allure 10 km</small><b class="num">${pace(S.p10)}/km</b><div class="sub">≈ ${mmss(S.p10*10).replace(/^(\d+):/,'$1 min ')} s</div>${spark(S.hist.run,x=>x.p10,true)}</div>`;
-  h+=`<div class="pcard"><small>Rameur 2000 m</small><b class="num">${S.ergo2k?mmss(S.ergo2k):'à tester'}</b><div class="sub">${S.ergo2k?mmss(S.ergo2k/4)+' par 500 m':'mercredi soir'}</div>${spark(S.hist.ergo,x=>x.t,true)}</div></div>`;
+  h+=S.prog==='athx'?`<div class="pcard"><small>SkiErg 500 m</small><b class="num">${S.ski?mmss(S.ski):'à tester'}</b><div class="sub">${S.ski?'base des relais':'mardi'}</div>${spark(S.hist.ski,x=>x.t,true)}</div></div>`
+  :`<div class="pcard"><small>Rameur 2000 m</small><b class="num">${S.ergo2k?mmss(S.ergo2k):'à tester'}</b><div class="sub">${S.ergo2k?mmss(S.ergo2k/4)+' par 500 m':'mercredi soir'}</div>${spark(S.hist.ergo,x=>x.t,true)}</div></div>`;
   const gi=goalInfo();
   if(gi.g){
     const pct=gi.time?Math.max(0,Math.min(100,Math.round(gi.time/gi.pred*100))):null;
@@ -943,6 +1114,32 @@ function viewProgress(){
   const logs=Object.values(S.logs).sort((a,b)=>b.at-a.at).slice(0,8);
   h+=`<div class="sec"><h2>Dernières séances</h2></div><div class="card">${logs.length?logs.map(l=>`<div class="log-row"><span>${SESSIONS[l.id].name}</span><small>${parse(l.d).getDate()} ${MOIS[parse(l.d).getMonth()].slice(0,4)}.</small></div>`).join(''):'<div style="color:var(--muted);font-size:14px">Termine ta première séance pour voir ta progression ici.</div>'}</div>`;
   return h;
+}
+function athxProgress(){
+  const a=athxInfo();if(!a)return '';
+  const T=(S.athx&&S.athx.targets)||{};
+  const bar=(cur,t,inv)=>{if(!t)return '';const pct=Math.max(0,Math.min(100,Math.round(inv?t/cur*100:cur/t*100)));return `<div style="height:6px;background:var(--card2);border-radius:99px;margin-top:6px;overflow:hidden"><div style="height:100%;width:${pct}%;background:var(--lime);border-radius:99px"></div></div>`};
+  const row=(name,val,t,b)=>`<div style="margin-top:12px"><div style="display:flex;justify-content:space-between;font-size:14px"><span>${name}</span><span class="num">${val}${t?' / '+t:''}</span></div>${b}</div>`;
+  let h=athxStrength().map(x=>row(x.name,kg(r25(x.cur))+' kg',T[x.k]?kg(T[x.k])+' kg':'',bar(x.cur,T[x.k]))).join('');
+  const r3=predict(3);
+  h+=row('3 km, estimation',mmss(r3),T.run3k?mmss(T.run3k):'',bar(r3,T.run3k,true));
+  h+=row('SkiErg, base 500 m',S.ski?mmss(S.ski):'à tester','','');
+  return `<div class="sec"><h2>ATHX</h2><small>${a.daysTo>=0?(a.daysTo?'J-'+a.daysTo:'Jour J'):''}</small></div><div class="card"><div class="ex-meta">Zone force et zone endurance, estimées d’après tes séances</div>${h}</div>`;
+}
+function athxSettings(){
+  const ax=S.prog==='athx',A=S.athx||{},T=A.targets||{};
+  let body='<div class="tip">Prépa ATHX : push / pull / legs avec les mouvements de la zone force en tête, 3 km + SkiErg le mardi, MetCon X le samedi, sortie longue le dimanche. Phases et affûtage calés sur la date.</div>';
+  if(ax){
+    const a=athxInfo();
+    body=`<div class="srow"><label>Date de l’ATHX<small>${esc(a.label)}</small></label><input data-athx-date type="date" value="${A.date||ATHX_DEF}" style="width:150px"></div>`
+    +athxStrength().map(x=>`<div class="srow"><label>${x.name}<small>estimé ${kg(r25(x.cur))} kg</small></label><input data-athx-t="${x.k}" type="number" inputmode="decimal" step="2.5" placeholder="objectif" value="${T[x.k]!=null?T[x.k]:''}"></div>`).join('')
+    +`<div class="srow"><label>3 km visé<small>mm:ss, estimé ${mmss(predict(3))}</small></label><input data-athx-3k inputmode="numeric" placeholder="10:45" value="${T.run3k?mmss(T.run3k):''}"></div>`
+    +`<div class="srow"><label>SkiErg, base 500 m<small>mm:ss, vide pour refaire le test</small></label><input data-athx-ski inputmode="numeric" placeholder="à tester" value="${S.ski?mmss(S.ski):''}"></div>`
+    +'<div class="tip">Le push press / jerk sert au 1RM au-dessus de la tête : renseigne son record dans « Records de force ».</div>';
+  }
+  return `<div class="sec"><h2>Programme</h2></div><div class="card">
+  <div class="seg goal-seg"><button class="${ax?'':'on'}" data-prog="hybride">Hybride</button><button class="${ax?'on':''}" data-prog="athx">Prépa ATHX</button></div>
+  ${body}</div>`;
 }
 function sgoalSettings(){
   const d=disc(),G=S.sgoal||{},sg=sgoalInfo();
@@ -985,7 +1182,7 @@ function viewSettings(){
   <div class="srow"><label>Poids de corps<small>sert au calcul des lests</small></label><input data-set-bw type="number" inputmode="decimal" step="0.5" value="${S.bw}"></div>
   <div class="srow"><label>Record 10 km<small>mm:ss, recalibre toutes les allures</small></label><input data-set-10k inputmode="numeric" value="${mmss(S.p10*10)}"></div>
   <div class="srow"><label>Rameur 2000 m<small>mm:ss, vide pour refaire le test</small></label><input data-set-ergo inputmode="numeric" placeholder="à tester" value="${S.ergo2k?mmss(S.ergo2k):''}"></div>
-  </div><div class="sec"><h2>Calendrier</h2></div><div class="card"><div class="srow"><label>Semaine du cycle en cours<small>recale tout le programme</small></label><div class="seg">${[1,2,3,4].map(n=>`<button class="${n===curW?'on':''}" data-cw="${n}">${n}</button>`).join('')}</div></div></div>
+  </div>${athxSettings()}${S.prog==='athx'?'':`<div class="sec"><h2>Calendrier</h2></div><div class="card"><div class="srow"><label>Semaine du cycle en cours<small>recale tout le programme</small></label><div class="seg">${[1,2,3,4].map(n=>`<button class="${n===curW?'on':''}" data-cw="${n}">${n}</button>`).join('')}</div></div></div>`}
   <div class="sec"><h2>Records de force</h2><small>1 rep</small></div><div class="card">
   ${shownLifts().map(f=>`<div class="srow"><label>${LIFTS[f].name}<small>${LIFTS[f].bw?'lest maximal':'charge maximale'}</small></label><input data-orm="${f}" type="number" inputmode="decimal" step="2.5" value="${kg(Math.round((S.tm[f]/.95-(LIFTS[f].bw?S.bw:0))*10)/10).replace(',','.')}"></div>`).join('')}
   <button class="ghost" data-act="applyOrm">Recalibrer la force avec ces valeurs</button></div>
@@ -1001,7 +1198,7 @@ function viewSettings(){
   return h;
 }
 function onboarding(){
-  const f=Object.keys(LIFTS).filter(k=>!LIFTS[k].oly);
+  const f=Object.keys(LIFTS).filter(k=>!LIFTS[k].oly&&!LIFTS[k].athx);
   return `<div class="onb"><h1>On cale ton point de départ</h1><p>Tes records actuels sur une répétition. Les charges de chaque séance en découlent, puis s'ajustent selon ce que tu réalises vraiment.</p>
   <div class="card">${f.map(k=>`<div class="srow"><label>${LIFTS[k].name}<small>${LIFTS[k].bw?'lest maximal en kg':'charge maximale en kg'}</small></label><input data-orm="${k}" type="number" inputmode="decimal" step="2.5" value="${S.orm[k]}"></div>`).join('')}</div>
   <div class="card"><div class="srow"><label>Prénom</label><input data-set-name value="${esc(curProfile().name||'')}" placeholder="Ton prénom" autocomplete="given-name" style="width:140px"></div>
@@ -1039,6 +1236,8 @@ document.addEventListener('click',e=>{
   if(ds.load){const x=draft(ui.date,ds.id).items[ds.ex];x.load=Math.max(0,Math.round((x.load+ +ds.load)*100)/100);touch();render();return}
   if(ds.pace){const dr=draft(ui.date,ds.id);dr.run.pace+=+ds.pace;touch();render();return}
   if(ds.ergo){const dr=draft(ui.date,'ergo-renfo');dr.run.ergo=Math.max(60,dr.run.ergo+ +ds.ergo);touch();render();return}
+  if(ds.ski){const dr=draft(ui.date,ds.id);dr.run.ski=Math.max(60,dr.run.ski+ +ds.ski);touch();render();return}
+  if(ds.prog){S.prog=ds.prog==='athx'?'athx':null;if(S.prog&&!S.athx)S.athx={date:ATHX_DEF,targets:{}};ensureLifts();S.drafts={};touch();render();return}
   if(ds.rpe){const dr=draft(ui.date,ds.id);dr.rpe=+ds.rpe;touch();render();return}
   if(ds.cw){if(!S.onboarded){document.querySelectorAll('[data-orm]').forEach(inp=>{const v=parseFloat(inp.value);if(!isNaN(v))S.orm[inp.dataset.orm]=v});readProfile();}const n=+ds.cw;S.start=iso(addDays(mondayOf(new Date()),-7*(n-1)));S.drafts={};touch();render();return}
   const act=ds.act;
@@ -1093,6 +1292,14 @@ document.addEventListener('change',e=>{
     if(e.target.dataset.sgoal){const v=parseFloat(String(e.target.value).replace(',','.'));if(isNaN(v)||v<=0)delete S.sgoal.targets[e.target.dataset.sgoal];else S.sgoal.targets[e.target.dataset.sgoal]=v}
     else{S.sgoal.date=e.target.value||null;resetForceDrafts()}
     touch();render();return;
+  }
+  if(e.target.matches('[data-athx-date],[data-athx-t],[data-athx-3k],[data-athx-ski]')){
+    S.athx=S.athx||{date:ATHX_DEF,targets:{}};S.athx.targets=S.athx.targets||{};const v=e.target.value,ds=e.target.dataset;
+    if(ds.athxT!==undefined){const n=parseFloat(String(v).replace(',','.'));if(isNaN(n)||n<=0)delete S.athx.targets[ds.athxT];else S.athx.targets[ds.athxT]=n}
+    else if(e.target.matches('[data-athx-3k]')){const t=parseMMSS(v);if(t&&t>360&&t<1500)S.athx.targets.run3k=t;else delete S.athx.targets.run3k}
+    else if(e.target.matches('[data-athx-ski]')){const t=parseMMSS(v);S.ski=t&&t>60&&t<300?t:null}
+    else{S.athx.date=v||ATHX_DEF}
+    S.drafts={};touch();render();return;
   }
   if(e.target.matches('[data-goal-time],[data-goal-date]')){
     S.goal=S.goal||{};
