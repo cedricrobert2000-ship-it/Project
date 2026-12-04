@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <title>DOPER</title>
 <meta name="theme-color" content="#000000">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -37,6 +37,9 @@ html{scroll-padding-top:env(safe-area-inset-top,0px);background:var(--bg)}
 body{background:var(--bg);color:var(--text);font-family:'Lexend',system-ui,-apple-system,'Segoe UI',sans-serif;font-size:15px;line-height:1.45;font-weight:400;min-height:100vh}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 input{font:inherit;color:inherit}
+/* pas de zoom au double tap, et 16 px minimum dans les champs pour éviter le zoom auto d'iOS */
+html,body,button,input,a{touch-action:manipulation}
+input,textarea,select{font-size:16px}
 button:focus-visible,input:focus-visible{outline:2px solid var(--text);outline-offset:2px}
 .app{max-width:460px;margin:0 auto;padding:16px 16px 100px}
 .num{font-variant-numeric:tabular-nums}
