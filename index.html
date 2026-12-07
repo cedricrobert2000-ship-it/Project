@@ -316,13 +316,6 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--text);outline-o
 .wli{background:var(--card2);color:var(--text);border-radius:8px;padding:5px 9px;font-size:13px;text-align:left}
 .wli.ok{color:var(--muted)}.wli small{color:var(--faint)}.wli:hover{background:#222}
 .wrest{color:var(--faint);font-size:13px}
-.runlog{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
-.rl-h{display:flex;justify-content:space-between;align-items:baseline;font-size:14px;font-weight:500}.rl-h small{color:var(--muted);font-weight:400;font-size:12px}
-.rl-f{display:grid;grid-template-columns:1fr 1fr auto;gap:10px;margin-top:10px;align-items:end}
-.rl-f label{display:flex;flex-direction:column;gap:5px;font-size:12px;color:var(--muted)}
-.rl-f input{width:100%;background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:10px;color:var(--text);font-size:16px}
-.rl-p{text-align:right;min-width:70px}.rl-p small{display:block;font-size:12px;color:var(--muted)}.rl-p b{font-size:18px}
-.rl-save{margin-top:12px}
 #toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 14px);transform:translate(-50%,-20px);background:var(--text);color:#000;font-size:14px;font-weight:500;padding:10px 16px;border-radius:99px;opacity:0;pointer-events:none;transition:.2s;z-index:99}
 #toast.on{opacity:1;transform:translate(-50%,0)}
 .lnk{color:var(--acc);font-size:13px;background:none;padding:0}
@@ -1364,11 +1357,6 @@ function runCard(id){
   ${p.warm?`<div class="tip">${p.warm}</div>`:''}
   ${goalLine()}
   ${p.adapt?`<div class="field"><span>Allure moyenne des répétitions</span><div class="stepper"><button data-pace="1" data-id="${id}" aria-label="Plus lent">−</button><b class="num" style="min-width:56px;text-align:center">${pace(dr.run.pace)}</b><button data-pace="-1" data-id="${id}" aria-label="Plus rapide">+</button></div></div>`:''}
-  <div class="runlog"><div class="rl-h">Ton run<small id="rl-st-${id}">${dr.run.dist||dr.run.dur?'enregistré automatiquement':'rempli au fil de l’eau, enregistré tout seul'}</small></div>
-  <div class="rl-f"><label>Distance<input data-rundist="${id}" inputmode="decimal" placeholder="km" value="${dr.run.dist?kg(dr.run.dist):''}"></label>
-  <label>Temps<input data-rundur="${id}" inputmode="decimal" placeholder="mm:ss" value="${dr.run.dur?dur(dr.run.dur):''}"></label>
-  <div class="rl-p"><small>allure</small><b class="num" id="rl-p-${id}">${dr.run.dist&&dr.run.dur?pace(dr.run.dur/dr.run.dist)+'/km':'—'}</b></div></div>
-  <button class="ghost rl-save" data-runsave="${id}">${dr.run.savedAt?'✓ Enregistré à '+hhmm(dr.run.savedAt)+' · mettre à jour':'Enregistrer ce run'}</button></div>
   ${rpeHTML(dr,id)}
   <button class="ghost" data-act="fit" data-id="${id}">Télécharger pour Garmin (.fit)</button></div>`;
 }
@@ -1868,7 +1856,6 @@ document.addEventListener('click',e=>{
     const v=Math.max(0,Math.round((setLoad(x,i)+ +ds.sload*loadStep(ds.ex))*100)/100);x.loads[i]=v===x.load?null:v;touch();render();return}
   if(ds.rep){const x=draft(ui.date,ds.id).items[ds.ex],i=ui.sel.i;x.sets[i]=Math.max(0,(x.sets[i]??0)+ +ds.rep);touch();render();return}
   if(ds.load){const x=draft(ui.date,ds.id).items[ds.ex];x.load=Math.max(0,Math.round((x.load+ +ds.load)*100)/100);touch();render();return}
-  if(ds.runsave){saveRun(ds.runsave);return}
   if(ds.act==='saveTargets'){saveTargets(b);return}
   if(ds.pace){const dr=draft(ui.date,ds.id);dr.run.pace+=+ds.pace;dr.run.edited=1;touch();render();return}
   if(ds.ergo){const dr=draft(ui.date,'ergo-renfo');dr.run.ergo=Math.max(60,dr.run.ergo+ +ds.ergo);touch();render();return}
@@ -1884,7 +1871,7 @@ document.addEventListener('click',e=>{
   if(act==='share'){shareApp();return}
   if(act==='widget'){copyWidget();return}
   if(ds.sdisc){S.sgoal=S.sgoal||{targets:{}};S.sgoal.disc=ds.sdisc==='none'?null:ds.sdisc;ensureLifts();resetForceDrafts();touch();render();return}
-  if(ds.goal){S.goal=S.goal||{};S.goal.dist=ds.goal==='none'?null:ds.goal;S.goal.time=null;resetRunDrafts();touch();render();return}
+  if(ds.goal){S.goal=S.goal||{};const nd=ds.goal==='none'?null:ds.goal;if(nd!==S.goal.dist){S.goal.dist=nd;S.goal.time=null}else return;resetRunDrafts();touch();render();return}
   if(act==='delProfile'){openSheet(`<h3>Supprimer ${esc(profName())} ?</h3><p class="lead">Ce profil, ses records et son historique seront effacés de cet appareil.</p><button class="cta" data-act="confirmDelProfile" style="background:var(--red)">Supprimer</button><button class="ghost" data-act="closeSheet">Annuler</button>`);return}
   if(act==='confirmDelProfile'){
     const id=P.active;if(P.list.length<2)return;
@@ -1932,26 +1919,11 @@ function readProfile(){
 // Enregistrement automatique pendant la saisie (sans redessiner l'écran, le clavier reste ouvert).
 document.addEventListener('input',e=>{
   const t=e.target,ds=t.dataset;if(!S||!t.matches('input'))return;
-  if(ds.rundist||ds.rundur){const id=ds.rundist||ds.rundur,dr=draft(ui.date,id);
-    if(ds.rundist){const v=parseFloat(String(t.value).replace(',','.'));dr.run.dist=v>0&&v<200?Math.round(v*100)/100:null}
-    else{const v=parseDurIn(t.value);dr.run.dur=v>0?v:null}
-    const pe=document.getElementById('rl-p-'+id);if(pe)pe.textContent=dr.run.dist&&dr.run.dur?pace(dr.run.dur/dr.run.dist)+'/km':'—';
-    const st=document.getElementById('rl-st-'+id);if(st)st.textContent='enregistré automatiquement';
-    touch();return}
   if(t.id==='wodtime'){const v=parseMMSS(t.value);const id=sessionsOf(ui.date)[ui.slot||0]?.id;if(id&&SESSIONS[id].kind==='hyrox'){draft(ui.date,id).run.time=v||null;touch()}return}
   if(t.matches('[data-athx-3k]')){const v=parseMMSS(t.value);if(v&&v>360&&v<1500){S.athx=S.athx||{date:ATHX_DEF,targets:{}};S.athx.targets=S.athx.targets||{};S.athx.targets.run3k=v;touch()}return}
   if(t.matches('[data-goal-time]')){const v=parseGoalTime(t.value,(S.goal||{}).dist);if(v){S.goal=S.goal||{};S.goal.time=v;touch()}return}
 });
 const hhmm=t=>{const d=new Date(t);return d.getHours()+'h'+String(d.getMinutes()).padStart(2,'0')};
-// Bouton « Enregistrer ce run » : relit les champs, met à jour la séance (même déjà terminée) et sauvegarde tout de suite.
-function saveRun(id){
-  const dr=draft(ui.date,id),di=document.querySelector(`[data-rundist="${id}"]`),du=document.querySelector(`[data-rundur="${id}"]`);
-  if(di){const v=parseFloat(String(di.value).replace(',','.'));dr.run.dist=v>0&&v<200?Math.round(v*100)/100:null}
-  if(du){const v=parseDurIn(du.value);if(du.value.trim()&&!v){toast('Temps non reconnu : écris par ex. 26:00 ou 2600');return}dr.run.dur=v||null}
-  dr.run.savedAt=Date.now();
-  const l=S.logs[key(ui.date,id)];if(l){l.run={...l.run,dist:dr.run.dist,dur:dr.run.dur};l.at=l.at||Date.now()}
-  touch();saveNow();render();toast(l?'Run mis à jour':'Run enregistré');
-}
 // Boutons « Enregistrer les objectifs » : relit tous les champs de temps et d'objectif.
 function saveTargets(btn){
   const card=btn.closest('.card')||document;let bad=false;
