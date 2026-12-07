@@ -316,6 +316,12 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--text);outline-o
 .wli{background:var(--card2);color:var(--text);border-radius:8px;padding:5px 9px;font-size:13px;text-align:left}
 .wli.ok{color:var(--muted)}.wli small{color:var(--faint)}.wli:hover{background:#222}
 .wrest{color:var(--faint);font-size:13px}
+.runlog{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+.rl-h{display:flex;justify-content:space-between;align-items:baseline;font-size:14px;font-weight:500}.rl-h small{color:var(--muted);font-weight:400;font-size:12px}
+.rl-f{display:grid;grid-template-columns:1fr 1fr auto;gap:10px;margin-top:10px;align-items:end}
+.rl-f label{display:flex;flex-direction:column;gap:5px;font-size:12px;color:var(--muted)}
+.rl-f input{width:100%;background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:10px;color:var(--text);font-size:16px}
+.rl-p{text-align:right;min-width:70px}.rl-p small{display:block;font-size:12px;color:var(--muted)}.rl-p b{font-size:18px}
 .lnk{color:var(--acc);font-size:13px;background:none;padding:0}
 .pn .hist{width:100%}
 @media (max-width:1250px){.pn.s3,.pn.s4{grid-column:span 6}.pn.s8{grid-column:span 12}}
@@ -1088,6 +1094,10 @@ function ergoPresc(dateStr){
 /* ---------- drafts ---------- */
 function draft(d,id){
   const k=key(d,id);
+  // Séance déjà enregistrée sans brouillon : on repart de ce qui a été noté.
+  if(!S.drafts[k]&&S.logs[k]){const l=S.logs[k],items={};
+    for(const ex in l.perf||{}){const q=l.perf[ex];items[ex]={load:q.load,sets:q.sets.slice()};if(q.loads)items[ex].loads=q.loads.slice()}
+    S.drafts[k]={items,run:{...(l.run||{})},rpe:l.rpe??null};}
   if(!S.drafts[k]){
     const ses=SESSIONS[id],dr={items:{},run:{},rpe:null};
     sessItems(id).forEach(it=>{
@@ -1351,6 +1361,10 @@ function runCard(id){
   ${p.warm?`<div class="tip">${p.warm}</div>`:''}
   ${goalLine()}
   ${p.adapt?`<div class="field"><span>Allure moyenne des répétitions</span><div class="stepper"><button data-pace="1" data-id="${id}" aria-label="Plus lent">−</button><b class="num" style="min-width:56px;text-align:center">${pace(dr.run.pace)}</b><button data-pace="-1" data-id="${id}" aria-label="Plus rapide">+</button></div></div>`:''}
+  <div class="runlog"><div class="rl-h">Ton run<small id="rl-st-${id}">${dr.run.dist||dr.run.dur?'enregistré automatiquement':'rempli au fil de l’eau, enregistré tout seul'}</small></div>
+  <div class="rl-f"><label>Distance<input data-rundist="${id}" inputmode="decimal" placeholder="km" value="${dr.run.dist?kg(dr.run.dist):''}"></label>
+  <label>Temps<input data-rundur="${id}" inputmode="decimal" placeholder="mm:ss" value="${dr.run.dur?dur(dr.run.dur):''}"></label>
+  <div class="rl-p"><small>allure</small><b class="num" id="rl-p-${id}">${dr.run.dist&&dr.run.dur?pace(dr.run.dur/dr.run.dist)+'/km':'—'}</b></div></div></div>
   ${rpeHTML(dr,id)}
   <button class="ghost" data-act="fit" data-id="${id}">Télécharger pour Garmin (.fit)</button></div>`;
 }
@@ -1415,6 +1429,7 @@ function viewWeek(){
 /* ---------- historique (grand écran) ---------- */
 function logSummary(l){
   const ses=SESSIONS[l.id];if(!ses)return '';
+  if(ses.kind==='run'&&l.run&&l.run.dist&&l.run.dur)return kg(l.run.dist)+' km en '+dur(l.run.dur)+' · '+pace(l.run.dur/l.run.dist)+'/km'+(l.run.ski?' · ski '+mmss(l.run.ski)+'/500 m':'');
   if(ses.kind==='run')return (l.run&&l.run.pace?pace(l.run.pace)+'/km':'')+(l.run&&l.run.ski?' · ski '+mmss(l.run.ski)+'/500 m':'');
   if(ses.kind==='hyrox')return l.run&&l.run.time?'chrono '+mmss(l.run.time):'fait';
   const main=sessItems(l.id).find(it=>it.f&&l.perf&&l.perf[it.f]);
@@ -1848,12 +1863,12 @@ document.addEventListener('click',e=>{
     const v=Math.max(0,Math.round((setLoad(x,i)+ +ds.sload*loadStep(ds.ex))*100)/100);x.loads[i]=v===x.load?null:v;touch();render();return}
   if(ds.rep){const x=draft(ui.date,ds.id).items[ds.ex],i=ui.sel.i;x.sets[i]=Math.max(0,(x.sets[i]??0)+ +ds.rep);touch();render();return}
   if(ds.load){const x=draft(ui.date,ds.id).items[ds.ex];x.load=Math.max(0,Math.round((x.load+ +ds.load)*100)/100);touch();render();return}
-  if(ds.pace){const dr=draft(ui.date,ds.id);dr.run.pace+=+ds.pace;touch();render();return}
+  if(ds.pace){const dr=draft(ui.date,ds.id);dr.run.pace+=+ds.pace;dr.run.edited=1;touch();render();return}
   if(ds.ergo){const dr=draft(ui.date,'ergo-renfo');dr.run.ergo=Math.max(60,dr.run.ergo+ +ds.ergo);touch();render();return}
   if(ds.ski){const dr=draft(ui.date,ds.id);dr.run.ski=Math.max(60,dr.run.ski+ +ds.ski);touch();render();return}
-  if(ds.prog){S.prog=ds.prog==='athx'?'athx':null;if(S.prog&&!S.athx)S.athx={date:ATHX_DEF,targets:{}};ensureLifts();S.drafts={};touch();render();return}
+  if(ds.prog){S.prog=ds.prog==='athx'?'athx':null;if(S.prog&&!S.athx)S.athx={date:ATHX_DEF,targets:{}};ensureLifts();resetDrafts();touch();render();return}
   if(ds.rpe){const dr=draft(ui.date,ds.id);dr.rpe=+ds.rpe;touch();render();return}
-  if(ds.cw){if(!S.onboarded){document.querySelectorAll('[data-orm]').forEach(inp=>{const v=parseFloat(inp.value);if(!isNaN(v))S.orm[inp.dataset.orm]=v});readProfile();}const n=+ds.cw;S.start=iso(addDays(mondayOf(new Date()),-7*(n-1)));S.drafts={};touch();render();return}
+  if(ds.cw){if(!S.onboarded){document.querySelectorAll('[data-orm]').forEach(inp=>{const v=parseFloat(inp.value);if(!isNaN(v))S.orm[inp.dataset.orm]=v});readProfile();}const n=+ds.cw;S.start=iso(addDays(mondayOf(new Date()),-7*(n-1)));resetDrafts();touch();render();return}
   const act=ds.act;
   if(act==='closeSheet'){closeSheet();return}
   if(ds.profile){if(ds.profile===P.active){closeSheet()}else switchProfile(ds.profile);return}
@@ -1884,7 +1899,7 @@ document.addEventListener('click',e=>{
   }
   if(act==='start'||act==='applyOrm'){
     document.querySelectorAll('[data-orm]').forEach(inp=>{const v=parseFloat(String(inp.value).replace(',','.'));if(!isNaN(v))S.orm[inp.dataset.orm]=v});
-    readProfile();initTM();S.drafts={};
+    readProfile();initTM();resetDrafts();
     if(act==='start'){S.onboarded=true;ui.date=iso(new Date());}
     touch();render();
     if(act==='applyOrm')openSheet('<h3>Force recalibrée</h3><p class="lead">Les prochaines séances partent de ces records. L’historique est conservé.</p><button class="cta" data-act="closeSheet">OK</button>');
@@ -1894,14 +1909,36 @@ document.addEventListener('click',e=>{
   if(act==='confirmReset'){S=defaults();touch();$('#sheet').innerHTML='';render();return}
 });
 // Les séances de run non terminées repartent de la nouvelle prescription.
-function resetForceDrafts(){for(const k in S.drafts)if(k.includes('|force-')&&!S.logs[k])delete S.drafts[k]}
-function resetRunDrafts(){for(const k in S.drafts)if(k.includes('|run-')&&!S.logs[k])delete S.drafts[k]}
+// Brouillon à recalculer après un changement de réglage : ni enregistré, ni commencé.
+function draftUntouched(k){const dr=S.drafts[k];if(!dr||S.logs[k])return false;
+  if(dr.rpe!=null||dr.run.dist||dr.run.dur||dr.run.time||dr.run.edited)return false;
+  return !Object.values(dr.items||{}).some(x=>x.sets.some(v=>v!=null)||(x.loads&&x.loads.some(v=>v!=null)))}
+function resetDrafts(){for(const k in S.drafts)if(draftUntouched(k))delete S.drafts[k]}
+function resetForceDrafts(){for(const k in S.drafts)if(k.includes('|force-')&&draftUntouched(k))delete S.drafts[k]}
+function resetRunDrafts(){for(const k in S.drafts)if(k.includes('|run-')&&draftUntouched(k))delete S.drafts[k]}
 function readProfile(){
   const nm=document.querySelector('[data-set-name]');if(nm){curProfile().name=nm.value.trim().slice(0,24);saveProfiles()}
   const bw=document.querySelector('[data-set-bw]');if(bw){const v=parseFloat(bw.value);if(v>30)S.bw=v}
   const t=document.querySelector('[data-set-10k]');if(t){const s=parseMMSS(t.value);if(s&&s>900&&s<4800)S.p10=s/10}
   const er=document.querySelector('[data-set-ergo]');if(er){const s=parseMMSS(er.value);if(!er.value.trim())S.ergo2k=null;else if(s&&s>300&&s<900)S.ergo2k=s}
 }
+// Enregistrement automatique pendant la saisie (sans redessiner l'écran, le clavier reste ouvert).
+document.addEventListener('input',e=>{
+  const t=e.target,ds=t.dataset;if(!S||!t.matches('input'))return;
+  if(ds.rundist||ds.rundur){const id=ds.rundist||ds.rundur,dr=draft(ui.date,id);
+    if(ds.rundist){const v=parseFloat(String(t.value).replace(',','.'));dr.run.dist=v>0&&v<200?Math.round(v*100)/100:null}
+    else{const v=parseDurIn(t.value);dr.run.dur=v>0?v:null}
+    const pe=document.getElementById('rl-p-'+id);if(pe)pe.textContent=dr.run.dist&&dr.run.dur?pace(dr.run.dur/dr.run.dist)+'/km':'—';
+    const st=document.getElementById('rl-st-'+id);if(st)st.textContent='enregistré automatiquement';
+    touch();return}
+  if(t.id==='wodtime'){const v=parseMMSS(t.value);const id=sessionsOf(ui.date)[ui.slot||0]?.id;if(id&&SESSIONS[id].kind==='hyrox'){draft(ui.date,id).run.time=v||null;touch()}return}
+  if(t.matches('[data-athx-3k]')){const v=parseMMSS(t.value);if(v&&v>360&&v<1500){S.athx=S.athx||{date:ATHX_DEF,targets:{}};S.athx.targets=S.athx.targets||{};S.athx.targets.run3k=v;touch()}return}
+  if(t.matches('[data-goal-time]')){const v=parseGoalTime(t.value,(S.goal||{}).dist);if(v){S.goal=S.goal||{};S.goal.time=v;touch()}return}
+});
+// Durée d'un run : « 45 » = 45 min, « 4530 » = 45:30, « 1:05:30 » ou « 1h05 ».
+function parseDurIn(v){v=String(v||'').trim().toLowerCase();if(!v)return null;
+  if(/^\d+h\d*$/.test(v)){const[a,b]=v.split('h');return +a*3600+(+b||0)*60}
+  return parseMMSS(v)}
 // Saisie de temps refusée : on garde l'ancienne valeur et on le dit.
 function badTime(inp,hint){inp.style.borderColor='var(--acc)';const sm=inp.closest('.srow')&&inp.closest('.srow').querySelector('label small');if(sm){sm.dataset.o=sm.dataset.o||sm.textContent;sm.textContent='Temps non valide, '+hint;sm.style.color='var(--acc)'}}
 document.addEventListener('change',e=>{
@@ -1924,7 +1961,7 @@ document.addEventListener('change',e=>{
     else if(e.target.matches('[data-athx-3k]')){const t=parseMMSS(v);if(!String(v).trim())delete S.athx.targets.run3k;else if(t&&t>360&&t<1500)S.athx.targets.run3k=t;else{badTime(e.target,'entre 6:00 et 25:00');return}}
     else if(e.target.matches('[data-athx-ski]')){const t=parseMMSS(v);if(!String(v).trim())S.ski=null;else if(t&&t>60&&t<300)S.ski=t;else{badTime(e.target,'entre 1:00 et 5:00');return}}
     else{S.athx.date=v||ATHX_DEF}
-    S.drafts={};touch();render();return;
+    resetDrafts();touch();render();return;
   }
   if(e.target.matches('[data-goal-time],[data-goal-date]')){
     S.goal=S.goal||{};
@@ -1936,7 +1973,7 @@ document.addEventListener('change',e=>{
   if(e.target.matches('[data-set-bw],[data-set-10k],[data-set-ergo]')&&S.onboarded){
     const oldBw=S.bw;readProfile();
     if(S.bw!==oldBw){for(const f in LIFTS)if(LIFTS[f].bw)S.tm[f]+=(S.bw-oldBw)*.95}
-    S.drafts={};touch();render();
+    resetDrafts();touch();render();
   }
 });
 
