@@ -356,7 +356,7 @@ const pace=s=>{s=Math.round(s);return Math.floor(s/60)+"'"+String(s%60).padStart
 const mmss=s=>{s=Math.round(s);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
 // Découpe un temps saisi : « 10:45 », « 10.45 », « 10,45 », « 10'45 », « 10 45 » ou « 1045 » (pavé numérique sans « : »).
 function timeParts(t){
-  if(t==null)return null;t=String(t).trim().toLowerCase().replace(/\s+/g,':');if(!t)return null;
+  if(t==null)return null;t=String(t).trim().toLowerCase().replace(/\s*(minutes?|mins?|mn)\s*$/,'').replace(/\s*(secondes?|sec|s)\s*$/,'').replace(/(\d)\s*(mn|min|m)\s*(\d)/,'$1:$3').replace(/\s+/g,':');if(!t)return null;
   if(/^\d{3,4}$/.test(t))t=t.slice(0,-2)+':'+t.slice(-2);
   if(/^\d{5,6}$/.test(t))t=t.slice(0,-4)+':'+t.slice(-4,-2)+':'+t.slice(-2);
   const raw=t.split(/[:'’.,h]|min|m/).filter(x=>x!=='');if(!raw.length||raw.length>3||raw.some(x=>!/^\d+$/.test(x)))return null;
@@ -1226,6 +1226,7 @@ function strip(){
   }
   return `<div class="strip"><button class="arrow" data-week="-1" aria-label="Semaine précédente">‹</button><div class="days">${h}</div><button class="arrow" data-week="1" aria-label="Semaine suivante">›</button></div>`;
 }
+const APP_V='31';
 const BOLT='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg>';
 function prepPct(a,d){const start=addDays(mondayOf(a.race),-63);return Math.max(0,Math.min(100,Math.round((parse(d||ui.date)-start)/(a.race-start)*100)))}
 function hero(){
@@ -1778,7 +1779,7 @@ function goalSettings(){
   }
   return `<div class="sec"><h2>Objectif course</h2><small>adapte tes séances de run</small></div><div class="card">
   <div class="seg goal-seg">${[['','Aucun'],['5k','5 km'],['10k','10 km'],['semi','Semi'],['marathon','Marathon']].map(([k,l])=>`<button class="${(G.dist||'')===k?'on':''}" data-goal="${k||'none'}">${l}</button>`).join('')}</div>
-  ${gi.g?`<div class="srow" style="margin-top:8px"><label>Temps visé<small>${gi.g==='semi'||gi.g==='marathon'?'h:mm, ex. 1:35':'mm:ss, ex. 45:00'}</small></label><input data-goal-time inputmode="decimal" placeholder="${gi.g==='semi'?'1:45':gi.g==='marathon'?'3:45':gi.g==='5k'?'22:00':'45:00'}" value="${G.time?dur(G.time):''}"></div><button class="ghost" data-act="saveTargets">Enregistrer l’objectif</button>
+  ${gi.g?`<div class="srow" style="margin-top:8px"><label>Temps visé<small${G.time?' style="color:var(--acc)"':''}>${G.time?'✓ '+dur(G.time)+' enregistré':gi.g==='semi'||gi.g==='marathon'?'h:mm, ex. 1:35':'mm:ss, ex. 45:00'}</small></label><input data-goal-time inputmode="decimal" placeholder="${gi.g==='semi'?'1:45':gi.g==='marathon'?'3:45':gi.g==='5k'?'22:00':'45:00'}" value="${G.time?dur(G.time):''}"></div><button class="ghost" data-act="saveTargets">Enregistrer l’objectif</button>
   <div class="srow"><label>Date de la course<small>affûtage les 2 dernières semaines</small></label><input data-goal-date type="date" value="${G.date||''}" style="width:150px"></div>${sum}`:'<div class="tip">Sans objectif, les séances visent le 10 km.</div>'}
   </div>`;
 }
@@ -1802,7 +1803,7 @@ function viewSettings(){
   ${cloudCard()}
   <button class="ghost" data-act="reset" style="color:var(--red);border-color:rgba(255,97,97,.3);margin-top:22px">Tout réinitialiser</button>
   ${P.list.length>1?'<button class="ghost" data-act="delProfile" style="color:var(--red);border-color:rgba(255,97,97,.3)">Supprimer ce profil</button>':''}
-  ${C?'':`<div class="sync">${syncMsg||'Enregistré sur cet appareil'}</div>`}`;
+  ${C?'':`<div class="sync">${syncMsg||'Enregistré sur cet appareil'}</div>`}<div class="sync" style="opacity:.6">Version ${APP_V}</div>`;
   return h;
 }
 function onboarding(){
