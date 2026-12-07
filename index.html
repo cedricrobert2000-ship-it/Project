@@ -352,7 +352,17 @@ const roundTo=(n,s)=>Math.round(n/s)*s;
 const kg=n=>{const v=Math.round(n*100)/100;return String(v).replace('.',',')};
 const pace=s=>{s=Math.round(s);return Math.floor(s/60)+"'"+String(s%60).padStart(2,'0')};
 const mmss=s=>{s=Math.round(s);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
-const parseMMSS=t=>{if(!t)return null;const p=String(t).trim().split(/[:'h]/).map(Number);if(p.some(isNaN))return null;return p.length===1?p[0]*60:p.length===2?p[0]*60+p[1]:p[0]*3600+p[1]*60+p[2]};
+// Découpe un temps saisi : « 10:45 », « 10.45 », « 10,45 », « 10'45 », « 10 45 » ou « 1045 » (pavé numérique sans « : »).
+function timeParts(t){
+  if(t==null)return null;t=String(t).trim().toLowerCase().replace(/\s+/g,':');if(!t)return null;
+  if(/^\d{3,4}$/.test(t))t=t.slice(0,-2)+':'+t.slice(-2);
+  if(/^\d{5,6}$/.test(t))t=t.slice(0,-4)+':'+t.slice(-4,-2)+':'+t.slice(-2);
+  const raw=t.split(/[:'’.,h]|min|m/).filter(x=>x!=='');if(!raw.length||raw.length>3||raw.some(x=>!/^\d+$/.test(x)))return null;
+  const p=raw.map((x,i)=>i>0&&x.length===1?+x*10:+x);
+  if(p.slice(1).some(x=>x>59))return null;
+  return p;
+}
+const parseMMSS=t=>{const p=timeParts(t);if(!p)return null;return p.length===1?p[0]*60:p.length===2?p[0]*60+p[1]:p[0]*3600+p[1]*60+p[2]};
 const epley=(w,r)=>r<=0?0:w*(1+r/30);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
@@ -931,7 +941,7 @@ const dur=s=>{s=Math.round(s);return s>=3600?Math.floor(s/3600)+':'+String(Math.
 function parseGoalTime(t,g){
   if(!t)return null;t=String(t).trim().toLowerCase();
   if(t.includes('h')){const[a,b]=t.split('h');const h=+a,m=+(b||0);return isNaN(h)||isNaN(m)?null:h*3600+m*60}
-  const p=t.split(/[:']/).map(Number);if(p.some(isNaN))return null;
+  const p=timeParts(t);if(!p)return null;
   if(p.length===3)return p[0]*3600+p[1]*60+p[2];
   if(p.length===2)return (g==='semi'||g==='marathon')?p[0]*3600+p[1]*60:p[0]*60+p[1];
   return p.length===1&&p[0]>0?p[0]*60:null;
@@ -1366,7 +1376,7 @@ function hyroxCard(id){
   const wod=id==='athx-day'?METCON[0]:ax?METCON[athxKey(ui.date)]:WODS[cw(ui.date)];
   return `<div class="card"><div class="ex-top"><div class="ex-name">${ax?'MetCon de la semaine':'WOD de la semaine'}</div><span class="badge b-hyrox">${ax?'MetCon':'Hyrox'}</span></div>
   <div class="wod">${wod}</div>${ax?'<div class="tip">Sans gants, sangles ni grip, comme le jour J. Avec ton partenaire au moins une semaine sur deux.</div>':''}
-  <div class="field"><span>Chrono (mm:ss)</span><input id="wodtime" inputmode="numeric" placeholder="00:00" value="${dr.run.time?mmss(dr.run.time):''}" style="width:96px;background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:9px 10px;text-align:right"></div>
+  <div class="field"><span>Chrono (mm:ss)</span><input id="wodtime" inputmode="decimal" placeholder="00:00" value="${dr.run.time?mmss(dr.run.time):''}" style="width:96px;background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:9px 10px;text-align:right"></div>
   ${rpeHTML(dr,id)}</div>`;
 }
 function dayTier(d){
@@ -1722,8 +1732,8 @@ function athxSettings(){
     const a=athxInfo();
     body=`<div class="srow"><label>Date de l’ATHX<small>${esc(a.label)}</small></label><input data-athx-date type="date" value="${A.date||ATHX_DEF}" style="width:150px"></div>`
     +athxStrength().map(x=>`<div class="srow"><label>${x.name}<small>estimé ${kg(r25(x.cur))} kg</small></label><input data-athx-t="${x.k}" type="number" inputmode="decimal" step="2.5" placeholder="objectif" value="${T[x.k]!=null?T[x.k]:''}"></div>`).join('')
-    +`<div class="srow"><label>3 km visé<small>mm:ss, estimé ${mmss(predict(3))}</small></label><input data-athx-3k inputmode="numeric" placeholder="10:45" value="${T.run3k?mmss(T.run3k):''}"></div>`
-    +`<div class="srow"><label>SkiErg, base 500 m<small>mm:ss, vide pour refaire le test</small></label><input data-athx-ski inputmode="numeric" placeholder="à tester" value="${S.ski?mmss(S.ski):''}"></div>`
+    +`<div class="srow"><label>3 km visé<small>mm:ss, estimé ${mmss(predict(3))}</small></label><input data-athx-3k inputmode="decimal" placeholder="10:45" value="${T.run3k?mmss(T.run3k):''}"></div>`
+    +`<div class="srow"><label>SkiErg, base 500 m<small>mm:ss, vide pour refaire le test</small></label><input data-athx-ski inputmode="decimal" placeholder="à tester" value="${S.ski?mmss(S.ski):''}"></div>`
     +'<div class="tip">Le push press / jerk sert au 1RM au-dessus de la tête : renseigne son record dans « Records de force ».</div>';
   }
   return `<div class="sec"><h2>Programme</h2></div><div class="card">
@@ -1760,7 +1770,7 @@ function goalSettings(){
   }
   return `<div class="sec"><h2>Objectif course</h2><small>adapte tes séances de run</small></div><div class="card">
   <div class="seg goal-seg">${[['','Aucun'],['5k','5 km'],['10k','10 km'],['semi','Semi'],['marathon','Marathon']].map(([k,l])=>`<button class="${(G.dist||'')===k?'on':''}" data-goal="${k||'none'}">${l}</button>`).join('')}</div>
-  ${gi.g?`<div class="srow" style="margin-top:8px"><label>Temps visé<small>${gi.g==='semi'||gi.g==='marathon'?'h:mm, ex. 1:35':'mm:ss, ex. 45:00'}</small></label><input data-goal-time inputmode="numeric" placeholder="${gi.g==='semi'?'1:45':gi.g==='marathon'?'3:45':gi.g==='5k'?'22:00':'45:00'}" value="${G.time?dur(G.time):''}"></div>
+  ${gi.g?`<div class="srow" style="margin-top:8px"><label>Temps visé<small>${gi.g==='semi'||gi.g==='marathon'?'h:mm, ex. 1:35':'mm:ss, ex. 45:00'}</small></label><input data-goal-time inputmode="decimal" placeholder="${gi.g==='semi'?'1:45':gi.g==='marathon'?'3:45':gi.g==='5k'?'22:00':'45:00'}" value="${G.time?dur(G.time):''}"></div>
   <div class="srow"><label>Date de la course<small>affûtage les 2 dernières semaines</small></label><input data-goal-date type="date" value="${G.date||''}" style="width:150px"></div>${sum}`:'<div class="tip">Sans objectif, les séances visent le 10 km.</div>'}
   </div>`;
 }
@@ -1769,8 +1779,8 @@ function viewSettings(){
   let h=header()+`<div class="sec"><h2>Profil</h2><small>${P.list.length>1?P.list.length+' profils':''}</small></div><div class="card">
   <div class="srow"><label>Prénom<small>affiché dans l’app</small></label><input data-set-name value="${esc(profName())}" style="width:140px"></div>
   <div class="srow"><label>Poids de corps<small>sert au calcul des lests</small></label><input data-set-bw type="number" inputmode="decimal" step="0.5" value="${S.bw}"></div>
-  <div class="srow"><label>Record 10 km<small>mm:ss, recalibre toutes les allures</small></label><input data-set-10k inputmode="numeric" value="${mmss(S.p10*10)}"></div>
-  <div class="srow"><label>Rameur 2000 m<small>mm:ss, vide pour refaire le test</small></label><input data-set-ergo inputmode="numeric" placeholder="à tester" value="${S.ergo2k?mmss(S.ergo2k):''}"></div>
+  <div class="srow"><label>Record 10 km<small>mm:ss, recalibre toutes les allures</small></label><input data-set-10k inputmode="decimal" value="${mmss(S.p10*10)}"></div>
+  <div class="srow"><label>Rameur 2000 m<small>mm:ss, vide pour refaire le test</small></label><input data-set-ergo inputmode="decimal" placeholder="à tester" value="${S.ergo2k?mmss(S.ergo2k):''}"></div>
   </div>${athxSettings()}${S.prog==='athx'?'':`<div class="sec"><h2>Calendrier</h2></div><div class="card"><div class="srow"><label>Semaine du cycle en cours<small>recale tout le programme</small></label><div class="seg">${[1,2,3,4].map(n=>`<button class="${n===curW?'on':''}" data-cw="${n}">${n}</button>`).join('')}</div></div></div>`}
   <div class="sec"><h2>Records de force</h2><small>1 rep</small></div><div class="card">
   ${shownLifts().map(f=>`<div class="srow"><label>${LIFTS[f].name}<small>${LIFTS[f].bw?'lest maximal':'charge maximale'}</small></label><input data-orm="${f}" type="number" inputmode="decimal" step="2.5" value="${kg(Math.round((S.tm[f]/.95-(LIFTS[f].bw?S.bw:0))*10)/10).replace(',','.')}"></div>`).join('')}
@@ -1793,7 +1803,7 @@ function onboarding(){
   <div class="card">${f.map(k=>`<div class="srow"><label>${LIFTS[k].name}<small>${LIFTS[k].bw?'lest maximal en kg':'charge maximale en kg'}</small></label><input data-orm="${k}" type="number" inputmode="decimal" step="2.5" value="${S.orm[k]}"></div>`).join('')}</div>
   <div class="card"><div class="srow"><label>Prénom</label><input data-set-name value="${esc(curProfile().name||'')}" placeholder="Ton prénom" autocomplete="given-name" style="width:140px"></div>
   <div class="srow"><label>Poids de corps</label><input data-set-bw type="number" step="0.5" value="${S.bw}"></div>
-  <div class="srow"><label>Record 10 km<small>mm:ss</small></label><input data-set-10k inputmode="numeric" value="${mmss(S.p10*10)}"></div>
+  <div class="srow"><label>Record 10 km<small>mm:ss</small></label><input data-set-10k inputmode="decimal" value="${mmss(S.p10*10)}"></div>
   <div class="srow"><label>Semaine du cycle<small>1 si tu démarres</small></label><div class="seg">${[1,2,3,4].map(n=>`<button class="${n===cw(iso(new Date()))?'on':''}" data-cw="${n}">${n}</button>`).join('')}</div></div></div>
   <button class="cta" data-act="start">Démarrer le programme</button>
   <button class="ghost" data-act="cloud">J’ai déjà un compte : récupérer mes données</button>
@@ -1890,8 +1900,10 @@ function readProfile(){
   const nm=document.querySelector('[data-set-name]');if(nm){curProfile().name=nm.value.trim().slice(0,24);saveProfiles()}
   const bw=document.querySelector('[data-set-bw]');if(bw){const v=parseFloat(bw.value);if(v>30)S.bw=v}
   const t=document.querySelector('[data-set-10k]');if(t){const s=parseMMSS(t.value);if(s&&s>900&&s<4800)S.p10=s/10}
-  const er=document.querySelector('[data-set-ergo]');if(er){const s=parseMMSS(er.value);S.ergo2k=s&&s>300?s:null}
+  const er=document.querySelector('[data-set-ergo]');if(er){const s=parseMMSS(er.value);if(!er.value.trim())S.ergo2k=null;else if(s&&s>300&&s<900)S.ergo2k=s}
 }
+// Saisie de temps refusée : on garde l'ancienne valeur et on le dit.
+function badTime(inp,hint){inp.style.borderColor='var(--acc)';const sm=inp.closest('.srow')&&inp.closest('.srow').querySelector('label small');if(sm){sm.dataset.o=sm.dataset.o||sm.textContent;sm.textContent='Temps non valide, '+hint;sm.style.color='var(--acc)'}}
 document.addEventListener('change',e=>{
   if(e.target.id==='restorefile'){const f=e.target.files&&e.target.files[0];if(f)f.text().then(importBackup);return}
   if(e.target.dataset.loadin){
@@ -1909,14 +1921,14 @@ document.addEventListener('change',e=>{
   if(e.target.matches('[data-athx-date],[data-athx-t],[data-athx-3k],[data-athx-ski]')){
     S.athx=S.athx||{date:ATHX_DEF,targets:{}};S.athx.targets=S.athx.targets||{};const v=e.target.value,ds=e.target.dataset;
     if(ds.athxT!==undefined){const n=parseFloat(String(v).replace(',','.'));if(isNaN(n)||n<=0)delete S.athx.targets[ds.athxT];else S.athx.targets[ds.athxT]=n}
-    else if(e.target.matches('[data-athx-3k]')){const t=parseMMSS(v);if(t&&t>360&&t<1500)S.athx.targets.run3k=t;else delete S.athx.targets.run3k}
-    else if(e.target.matches('[data-athx-ski]')){const t=parseMMSS(v);S.ski=t&&t>60&&t<300?t:null}
+    else if(e.target.matches('[data-athx-3k]')){const t=parseMMSS(v);if(!String(v).trim())delete S.athx.targets.run3k;else if(t&&t>360&&t<1500)S.athx.targets.run3k=t;else{badTime(e.target,'entre 6:00 et 25:00');return}}
+    else if(e.target.matches('[data-athx-ski]')){const t=parseMMSS(v);if(!String(v).trim())S.ski=null;else if(t&&t>60&&t<300)S.ski=t;else{badTime(e.target,'entre 1:00 et 5:00');return}}
     else{S.athx.date=v||ATHX_DEF}
     S.drafts={};touch();render();return;
   }
   if(e.target.matches('[data-goal-time],[data-goal-date]')){
     S.goal=S.goal||{};
-    if(e.target.matches('[data-goal-time]'))S.goal.time=parseGoalTime(e.target.value,S.goal.dist);
+    if(e.target.matches('[data-goal-time]')){const v=e.target.value,t=parseGoalTime(v,S.goal.dist);if(String(v).trim()&&!t){badTime(e.target,'format non reconnu');return}S.goal.time=t}
     else S.goal.date=e.target.value||null;
     resetRunDrafts();touch();render();return;
   }
