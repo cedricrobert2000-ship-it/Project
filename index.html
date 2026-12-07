@@ -322,6 +322,9 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--text);outline-o
 .rl-f label{display:flex;flex-direction:column;gap:5px;font-size:12px;color:var(--muted)}
 .rl-f input{width:100%;background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:10px;color:var(--text);font-size:16px}
 .rl-p{text-align:right;min-width:70px}.rl-p small{display:block;font-size:12px;color:var(--muted)}.rl-p b{font-size:18px}
+.rl-save{margin-top:12px}
+#toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 14px);transform:translate(-50%,-20px);background:var(--text);color:#000;font-size:14px;font-weight:500;padding:10px 16px;border-radius:99px;opacity:0;pointer-events:none;transition:.2s;z-index:99}
+#toast.on{opacity:1;transform:translate(-50%,0)}
 .lnk{color:var(--acc);font-size:13px;background:none;padding:0}
 .pn .hist{width:100%}
 @media (max-width:1250px){.pn.s3,.pn.s4{grid-column:span 6}.pn.s8{grid-column:span 12}}
@@ -1364,7 +1367,8 @@ function runCard(id){
   <div class="runlog"><div class="rl-h">Ton run<small id="rl-st-${id}">${dr.run.dist||dr.run.dur?'enregistré automatiquement':'rempli au fil de l’eau, enregistré tout seul'}</small></div>
   <div class="rl-f"><label>Distance<input data-rundist="${id}" inputmode="decimal" placeholder="km" value="${dr.run.dist?kg(dr.run.dist):''}"></label>
   <label>Temps<input data-rundur="${id}" inputmode="decimal" placeholder="mm:ss" value="${dr.run.dur?dur(dr.run.dur):''}"></label>
-  <div class="rl-p"><small>allure</small><b class="num" id="rl-p-${id}">${dr.run.dist&&dr.run.dur?pace(dr.run.dur/dr.run.dist)+'/km':'—'}</b></div></div></div>
+  <div class="rl-p"><small>allure</small><b class="num" id="rl-p-${id}">${dr.run.dist&&dr.run.dur?pace(dr.run.dur/dr.run.dist)+'/km':'—'}</b></div></div>
+  <button class="ghost rl-save" data-runsave="${id}">${dr.run.savedAt?'✓ Enregistré à '+hhmm(dr.run.savedAt)+' · mettre à jour':'Enregistrer ce run'}</button></div>
   ${rpeHTML(dr,id)}
   <button class="ghost" data-act="fit" data-id="${id}">Télécharger pour Garmin (.fit)</button></div>`;
 }
@@ -1749,6 +1753,7 @@ function athxSettings(){
     +athxStrength().map(x=>`<div class="srow"><label>${x.name}<small>estimé ${kg(r25(x.cur))} kg</small></label><input data-athx-t="${x.k}" type="number" inputmode="decimal" step="2.5" placeholder="objectif" value="${T[x.k]!=null?T[x.k]:''}"></div>`).join('')
     +`<div class="srow"><label>3 km visé<small>mm:ss, estimé ${mmss(predict(3))}</small></label><input data-athx-3k inputmode="decimal" placeholder="10:45" value="${T.run3k?mmss(T.run3k):''}"></div>`
     +`<div class="srow"><label>SkiErg, base 500 m<small>mm:ss, vide pour refaire le test</small></label><input data-athx-ski inputmode="decimal" placeholder="à tester" value="${S.ski?mmss(S.ski):''}"></div>`
+    +'<button class="ghost" data-act="saveTargets">Enregistrer les objectifs</button>'
     +'<div class="tip">Le push press / jerk sert au 1RM au-dessus de la tête : renseigne son record dans « Records de force ».</div>';
   }
   return `<div class="sec"><h2>Programme</h2></div><div class="card">
@@ -1785,7 +1790,7 @@ function goalSettings(){
   }
   return `<div class="sec"><h2>Objectif course</h2><small>adapte tes séances de run</small></div><div class="card">
   <div class="seg goal-seg">${[['','Aucun'],['5k','5 km'],['10k','10 km'],['semi','Semi'],['marathon','Marathon']].map(([k,l])=>`<button class="${(G.dist||'')===k?'on':''}" data-goal="${k||'none'}">${l}</button>`).join('')}</div>
-  ${gi.g?`<div class="srow" style="margin-top:8px"><label>Temps visé<small>${gi.g==='semi'||gi.g==='marathon'?'h:mm, ex. 1:35':'mm:ss, ex. 45:00'}</small></label><input data-goal-time inputmode="decimal" placeholder="${gi.g==='semi'?'1:45':gi.g==='marathon'?'3:45':gi.g==='5k'?'22:00':'45:00'}" value="${G.time?dur(G.time):''}"></div>
+  ${gi.g?`<div class="srow" style="margin-top:8px"><label>Temps visé<small>${gi.g==='semi'||gi.g==='marathon'?'h:mm, ex. 1:35':'mm:ss, ex. 45:00'}</small></label><input data-goal-time inputmode="decimal" placeholder="${gi.g==='semi'?'1:45':gi.g==='marathon'?'3:45':gi.g==='5k'?'22:00':'45:00'}" value="${G.time?dur(G.time):''}"></div><button class="ghost" data-act="saveTargets">Enregistrer l’objectif</button>
   <div class="srow"><label>Date de la course<small>affûtage les 2 dernières semaines</small></label><input data-goal-date type="date" value="${G.date||''}" style="width:150px"></div>${sum}`:'<div class="tip">Sans objectif, les séances visent le 10 km.</div>'}
   </div>`;
 }
@@ -1863,6 +1868,8 @@ document.addEventListener('click',e=>{
     const v=Math.max(0,Math.round((setLoad(x,i)+ +ds.sload*loadStep(ds.ex))*100)/100);x.loads[i]=v===x.load?null:v;touch();render();return}
   if(ds.rep){const x=draft(ui.date,ds.id).items[ds.ex],i=ui.sel.i;x.sets[i]=Math.max(0,(x.sets[i]??0)+ +ds.rep);touch();render();return}
   if(ds.load){const x=draft(ui.date,ds.id).items[ds.ex];x.load=Math.max(0,Math.round((x.load+ +ds.load)*100)/100);touch();render();return}
+  if(ds.runsave){saveRun(ds.runsave);return}
+  if(ds.act==='saveTargets'){saveTargets(b);return}
   if(ds.pace){const dr=draft(ui.date,ds.id);dr.run.pace+=+ds.pace;dr.run.edited=1;touch();render();return}
   if(ds.ergo){const dr=draft(ui.date,'ergo-renfo');dr.run.ergo=Math.max(60,dr.run.ergo+ +ds.ergo);touch();render();return}
   if(ds.ski){const dr=draft(ui.date,ds.id);dr.run.ski=Math.max(60,dr.run.ski+ +ds.ski);touch();render();return}
@@ -1935,45 +1942,77 @@ document.addEventListener('input',e=>{
   if(t.matches('[data-athx-3k]')){const v=parseMMSS(t.value);if(v&&v>360&&v<1500){S.athx=S.athx||{date:ATHX_DEF,targets:{}};S.athx.targets=S.athx.targets||{};S.athx.targets.run3k=v;touch()}return}
   if(t.matches('[data-goal-time]')){const v=parseGoalTime(t.value,(S.goal||{}).dist);if(v){S.goal=S.goal||{};S.goal.time=v;touch()}return}
 });
+const hhmm=t=>{const d=new Date(t);return d.getHours()+'h'+String(d.getMinutes()).padStart(2,'0')};
+// Bouton « Enregistrer ce run » : relit les champs, met à jour la séance (même déjà terminée) et sauvegarde tout de suite.
+function saveRun(id){
+  const dr=draft(ui.date,id),di=document.querySelector(`[data-rundist="${id}"]`),du=document.querySelector(`[data-rundur="${id}"]`);
+  if(di){const v=parseFloat(String(di.value).replace(',','.'));dr.run.dist=v>0&&v<200?Math.round(v*100)/100:null}
+  if(du){const v=parseDurIn(du.value);if(du.value.trim()&&!v){toast('Temps non reconnu : écris par ex. 26:00 ou 2600');return}dr.run.dur=v||null}
+  dr.run.savedAt=Date.now();
+  const l=S.logs[key(ui.date,id)];if(l){l.run={...l.run,dist:dr.run.dist,dur:dr.run.dur};l.at=l.at||Date.now()}
+  touch();saveNow();render();toast(l?'Run mis à jour':'Run enregistré');
+}
+// Boutons « Enregistrer les objectifs » : relit tous les champs de temps et d'objectif.
+function saveTargets(btn){
+  const card=btn.closest('.card')||document;let bad=false;
+  card.querySelectorAll('[data-athx-t],[data-athx-3k],[data-athx-ski],[data-goal-time]').forEach(inp=>{
+    const v=inp.value.trim();
+    if(inp.dataset.athxT!==undefined){S.athx.targets=S.athx.targets||{};const n=parseFloat(v.replace(',','.'));if(!v)delete S.athx.targets[inp.dataset.athxT];else if(n>0)S.athx.targets[inp.dataset.athxT]=n;else bad=true}
+    else if(inp.matches('[data-athx-3k]')){const t=parseMMSS(v);if(!v)delete S.athx.targets.run3k;else if(t&&t>360&&t<1500)S.athx.targets.run3k=t;else bad=true}
+    else if(inp.matches('[data-athx-ski]')){const t=parseMMSS(v);if(!v)S.ski=null;else if(t&&t>60&&t<300)S.ski=t;else bad=true}
+    else{S.goal=S.goal||{};const t=parseGoalTime(v,S.goal.dist);if(!v)S.goal.time=null;else if(t)S.goal.time=t;else bad=true}
+  });
+  resetDrafts();touch();saveNow();render();toast(bad?'Un temps n’est pas reconnu, le reste est enregistré':'Objectifs enregistrés');
+}
+// Sauvegarde immédiate (appareil + en ligne), sans attendre.
+function saveNow(){try{localStorage.setItem(lsKey(P.active),JSON.stringify(S))}catch(e){}if(C){clearTimeout(cloudT);cloudPush()}}
+function toast(msg){let t=document.getElementById('toast');if(!t){t=document.createElement('div');t.id='toast';document.body.appendChild(t)}t.textContent=msg;t.className='on';clearTimeout(toast.t);toast.t=setTimeout(()=>t.className='',2200)}
 // Durée d'un run : « 45 » = 45 min, « 4530 » = 45:30, « 1:05:30 » ou « 1h05 ».
 function parseDurIn(v){v=String(v||'').trim().toLowerCase();if(!v)return null;
   if(/^\d+h\d*$/.test(v)){const[a,b]=v.split('h');return +a*3600+(+b||0)*60}
   return parseMMSS(v)}
 // Saisie de temps refusée : on garde l'ancienne valeur et on le dit.
+function okTime(inp){inp.style.borderColor='';const sm=inp.closest('.srow')&&inp.closest('.srow').querySelector('label small');if(sm&&sm.dataset.o){sm.textContent=sm.dataset.o;sm.style.color=''}}
 function badTime(inp,hint){inp.style.borderColor='var(--acc)';const sm=inp.closest('.srow')&&inp.closest('.srow').querySelector('label small');if(sm){sm.dataset.o=sm.dataset.o||sm.textContent;sm.textContent='Temps non valide, '+hint;sm.style.color='var(--acc)'}}
+// Après une saisie : si l'utilisateur est déjà dans un autre champ, on attend qu'il en sorte avant de redessiner
+// (sinon le champ suivant est remplacé, la saisie est perdue et le clavier se ferme).
+let pendRender=false;
+const inField=()=>{const a=document.activeElement;return a&&/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)};
+function softRender(){pendRender=true;setTimeout(()=>{if(pendRender&&!inField()){pendRender=false;render()}},0)}
+document.addEventListener('focusout',()=>{if(!pendRender)return;setTimeout(()=>{if(pendRender&&!inField()){pendRender=false;render()}},0)});
 document.addEventListener('change',e=>{
   if(e.target.id==='restorefile'){const f=e.target.files&&e.target.files[0];if(f)f.text().then(importBackup);return}
   if(e.target.dataset.loadin){
     const v=parseFloat(String(e.target.value).replace(',','.').replace(/[^0-9.]/g,''));
     const x=draft(ui.date,e.target.dataset.id).items[e.target.dataset.loadin];
     if(!isNaN(v)&&v>=0)x.load=Math.round(v*100)/100;
-    touch();render();return;
+    touch();softRender();return;
   }
   if(e.target.matches('[data-sgoal],[data-sgoal-date]')){
     S.sgoal=S.sgoal||{targets:{}};S.sgoal.targets=S.sgoal.targets||{};
     if(e.target.dataset.sgoal){const v=parseFloat(String(e.target.value).replace(',','.'));if(isNaN(v)||v<=0)delete S.sgoal.targets[e.target.dataset.sgoal];else S.sgoal.targets[e.target.dataset.sgoal]=v}
     else{S.sgoal.date=e.target.value||null;resetForceDrafts()}
-    touch();render();return;
+    touch();softRender();return;
   }
   if(e.target.matches('[data-athx-date],[data-athx-t],[data-athx-3k],[data-athx-ski]')){
-    S.athx=S.athx||{date:ATHX_DEF,targets:{}};S.athx.targets=S.athx.targets||{};const v=e.target.value,ds=e.target.dataset;
+    S.athx=S.athx||{date:ATHX_DEF,targets:{}};S.athx.targets=S.athx.targets||{};const v=e.target.value,ds=e.target.dataset;okTime(e.target);
     if(ds.athxT!==undefined){const n=parseFloat(String(v).replace(',','.'));if(isNaN(n)||n<=0)delete S.athx.targets[ds.athxT];else S.athx.targets[ds.athxT]=n}
     else if(e.target.matches('[data-athx-3k]')){const t=parseMMSS(v);if(!String(v).trim())delete S.athx.targets.run3k;else if(t&&t>360&&t<1500)S.athx.targets.run3k=t;else{badTime(e.target,'entre 6:00 et 25:00');return}}
     else if(e.target.matches('[data-athx-ski]')){const t=parseMMSS(v);if(!String(v).trim())S.ski=null;else if(t&&t>60&&t<300)S.ski=t;else{badTime(e.target,'entre 1:00 et 5:00');return}}
     else{S.athx.date=v||ATHX_DEF}
-    resetDrafts();touch();render();return;
+    resetDrafts();touch();softRender();return;
   }
   if(e.target.matches('[data-goal-time],[data-goal-date]')){
     S.goal=S.goal||{};
-    if(e.target.matches('[data-goal-time]')){const v=e.target.value,t=parseGoalTime(v,S.goal.dist);if(String(v).trim()&&!t){badTime(e.target,'format non reconnu');return}S.goal.time=t}
+    if(e.target.matches('[data-goal-time]')){okTime(e.target);const v=e.target.value,t=parseGoalTime(v,S.goal.dist);if(String(v).trim()&&!t){badTime(e.target,'format non reconnu');return}S.goal.time=t}
     else S.goal.date=e.target.value||null;
-    resetRunDrafts();touch();render();return;
+    resetRunDrafts();touch();softRender();return;
   }
-  if(e.target.matches('[data-set-name]')&&S.onboarded){curProfile().name=e.target.value.trim().slice(0,24);saveProfiles();render();return}
+  if(e.target.matches('[data-set-name]')&&S.onboarded){curProfile().name=e.target.value.trim().slice(0,24);saveProfiles();softRender();return}
   if(e.target.matches('[data-set-bw],[data-set-10k],[data-set-ergo]')&&S.onboarded){
     const oldBw=S.bw;readProfile();
     if(S.bw!==oldBw){for(const f in LIFTS)if(LIFTS[f].bw)S.tm[f]+=(S.bw-oldBw)*.95}
-    resetDrafts();touch();render();
+    resetDrafts();touch();softRender();
   }
 });
 
@@ -1983,6 +2022,8 @@ let wideNow=matchMedia('(min-width:1000px)').matches;
 addEventListener('resize',()=>{const w=matchMedia('(min-width:1000px)').matches;if(w!==wideNow){wideNow=w;if(!MP&&!document.activeElement.matches('input'))render()}});
 document.addEventListener('pointermove',e=>{if(e.target.dataset&&e.target.dataset.chart)chartHover(e);else chartLeave()});
 document.addEventListener('pointerdown',e=>{if(e.target.dataset&&e.target.dataset.chart)chartHover(e)});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&S&&S.onboarded&&cloudT){clearTimeout(cloudT);cloudT=null;cloudPush()}});
+addEventListener('pagehide',()=>{if(S&&S.onboarded&&cloudT){clearTimeout(cloudT);cloudPush()}});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&Date.now()-cloudLast>30000)cloudSync()});
 if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
