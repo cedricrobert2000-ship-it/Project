@@ -484,7 +484,7 @@ const SESSIONS={
     {f:'bench',role:'sec'},{f:'dip',role:'sec'},{h:'inc_db',s:3,ss:'lat_pd'},{h:'lat_pd',s:3,ss:'inc_db'},{h:'lat',ss:'tri'},{h:'tri',ss:'lat'},{h:'curl_inc',s:2}]},
   'athx-pull':{name:'Pull',kind:'force',badge:'Force',items:[
     {f:'dead',role:'dead',tip:'Zone force ATHX (3RM). Entretien : lourd mais propre, jamais à l’échec.'},
-    {f:'pull',role:'sec'},{h:'row_cs'},{h:'row_db',s:3},{h:'rdl'},{h:'face',ss:'hammer'},{h:'hammer',ss:'face'},{h:'tri',s:2}]},
+    {f:'pull',role:'sec'},{h:'row_cs'},{h:'row_db',s:3},{h:'rdl'},{h:'face',ss:'crunch'},{h:'crunch',s:3,ss:'face'},{h:'hammer'},{h:'tri',s:2}]},
   'athx-legs':{name:'Legs',kind:'force',badge:'Force',items:[
     {f:'squat',role:'main',tip:'Zone force ATHX (2RM) et ton point faible : priorité de la semaine. Descente contrôlée, remontée explosive.'},
     {h:'bulg'},{h:'legext',s:3},{h:'hip',s:4},{h:'lcurl',s:4},{h:'calf_st'}]},
@@ -1286,7 +1286,7 @@ function strip(){
   }
   return `<div class="strip"><button class="arrow" data-week="-1" aria-label="Semaine précédente">‹</button><div class="days">${h}</div><button class="arrow" data-week="1" aria-label="Semaine suivante">›</button></div>`;
 }
-const APP_V='34';
+const APP_V='35';
 const BOLT='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg>';
 function prepPct(a,d){const start=addDays(mondayOf(a.race),-63);return Math.max(0,Math.min(100,Math.round((parse(d||ui.date)-start)/(a.race-start)*100)))}
 function hero(){
