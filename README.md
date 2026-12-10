@@ -86,3 +86,9 @@ Mettre le fichier sur la montre (Forerunner 965) : brancher la montre en USB à 
   - **Vues** : Aujourd'hui, Semaine, Progrès, Réglages, onboarding.
 - `manifest.webmanifest`, `sw.js`, `icons/` — installation PWA et cache hors ligne.
 - `design/forerunner-965/` — maquettes de l'app montre Garmin Forerunner 965 (454×454, rond) pour une séance de force : séance du jour, exercice en cours, reps réalisées, repos, fin de séance. Format `.dc.html` du canvas Design claude.ai, `canvas.json` = index.
+
+## Partage en lecture seule
+
+Réglages → Sauvegarde en ligne → **Créer un lien lecture seule**. Le lien (`?voir=JETON`) ouvre l'app avec les données en ligne du profil : tableau de bord, calendrier, séances, progrès, historique. Rien n'est modifiable ni enregistré chez la personne qui regarde. **Désactiver le lien** coupe l'accès immédiatement.
+
+À activer une fois : coller `supabase/share.sql` dans Supabase (SQL Editor → Run). Il crée la table `doper_shares` (un jeton par profil, RLS : le propriétaire seul gère ses liens) et la fonction `doper_shared(t)` qui ne renvoie un profil qu'avec le jeton exact.

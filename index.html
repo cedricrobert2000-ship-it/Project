@@ -318,6 +318,13 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--text);outline-o
 .wrest{color:var(--faint);font-size:13px}
 #toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 14px);transform:translate(-50%,-20px);background:var(--text);color:#000;font-size:14px;font-weight:500;padding:10px 16px;border-radius:99px;opacity:0;pointer-events:none;transition:.2s;z-index:99}
 #toast.on{opacity:1;transform:translate(-50%,0)}
+.robar{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px;font-size:13px;color:var(--muted);margin-bottom:16px}
+.robox{padding:80px 24px;text-align:center;color:var(--muted)}.robox b{display:block;color:var(--text);font-size:18px;margin-bottom:8px}
+body.ro .nav [data-tab=settings]{display:none}
+body.ro input,body.ro select,body.ro textarea{pointer-events:none}
+body.ro .cta[data-act=finish],body.ro [data-act=fit]{display:none}
+.share{margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}.share b{display:block;font-size:15px;font-weight:500}.share small{display:block;color:var(--muted);font-size:13px;margin-top:4px}
+.shareurl{width:100%;margin-top:10px;background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:10px;color:var(--text);font-size:13px}
 .lnk{color:var(--acc);font-size:13px;background:none;padding:0}
 .pn .hist{width:100%}
 @media (max-width:1250px){.pn.s3,.pn.s4{grid-column:span 6}.pn.s8{grid-column:span 12}}
@@ -598,7 +605,9 @@ const LS='apex3', LSP='doper-profiles';
 let P=null;
 const lsKey=id=>id==='p1'?LS:LS+':'+id;
 const curProfile=()=>P.list.find(x=>x.id===P.active);
-const profName=()=>(curProfile()&&curProfile().name)||'Athlète';
+const profName=()=>RO?(RO.name||'Athlète'):(curProfile()&&curProfile().name)||'Athlète';
+// Mode lecture seule : lien ?voir=JETON, données lues en ligne, rien n'est enregistré.
+const RO_TOKEN=new URLSearchParams(location.search).get('voir');let RO=null;
 function saveProfiles(){try{localStorage.setItem(LSP,JSON.stringify(P))}catch(e){}}
 function loadProfiles(){
   try{P=JSON.parse(localStorage.getItem(LSP)||'null')}catch(e){}
@@ -626,6 +635,7 @@ function initTM(){
 function hypState(id){if(!S.hyp[id])S.hyp[id]={kg:HYP[id].kg??0,last:null};return S.hyp[id]}
 
 function save(){
+  if(RO)return;
   try{localStorage.setItem(lsKey(P.active),JSON.stringify(S))}catch(e){}
   cloudSoon();
   if(!docRef)return;
@@ -636,7 +646,18 @@ function save(){
     if(ui.tab==='settings')render();
   },700);
 }
+async function roBoot(){
+  const app=$('#app');$('#nav').hidden=true;app.innerHTML='<div class="robox">Chargement du programme…</div>';
+  try{
+    const r=await fetch(SB_URL+'/rest/v1/rpc/doper_shared',{method:'POST',headers:{apikey:SB_KEY,'Content-Type':'application/json'},body:JSON.stringify({t:RO_TOKEN})});
+    const j=r.ok?await r.json():null;
+    if(!j||!j.state)throw new Error('lien');
+    RO={name:j.name||j.state.name||'',at:j.updated_at};S=j.state;P={list:[],active:'ro'};ensureLifts();S.drafts=S.drafts||{};
+    document.body.classList.add('ro');ui={tab:matchMedia('(min-width:1000px)').matches?'dash':'week',date:iso(new Date()),slot:0,sel:null};render();
+  }catch(e){app.innerHTML='<div class="robox"><b>Lien indisponible</b><p>Ce lien de partage n’existe pas ou a été désactivé.</p></div>'}
+}
 async function boot(){
+  if(RO_TOKEN){roBoot();return}
   loadProfiles();loadState();loadCloud();
   render();
   if(C)cloudSync();
@@ -759,7 +780,7 @@ async function shareApp(){
   try{await navigator.clipboard.writeText(url)}catch(e){}
   openSheet(`<h3>Lien copié</h3><p class="lead">Envoie-le à ton ami : ${esc(url)}<br><br>Sur iPhone, il l’ouvre dans Safari puis Partager → Sur l’écran d’accueil. Ses données restent sur son téléphone.</p><button class="cta" data-act="closeSheet">OK</button>`);
 }
-function touch(){S._at=Date.now();save()}
+function touch(){if(RO)return;S._at=Date.now();save()}
 /* ---------- sauvegarde en ligne (Supabase) ---------- */
 // Une ligne par profil dans doper_profiles (user_id, profile_id, state jsonb), protégée par RLS.
 // Fusion à la synchro : la version la plus récente (_at) gagne, profil par profil.
@@ -800,6 +821,7 @@ const readLocal=pid=>{try{return JSON.parse(localStorage.getItem(lsKey(pid))||'n
 const rowOf=(pid,st)=>({user_id:C.uid,profile_id:pid,name:((P.list.find(x=>x.id===pid)||{}).name||'').slice(0,24),state:st,updated_at:new Date(st._at||Date.now()).toISOString()});
 const cloudErr=e=>!C?(cloudMsg||'Déconnecté'):e.message==='offline'||e instanceof TypeError?'Hors ligne : enregistré sur l’appareil, synchro au retour du réseau.':'Erreur de synchro : '+e.message;
 async function cloudSync(){
+  if(RO)return;
   if(!C||cloudBusy)return;
   cloudBusy=true;cloudMsg='Synchronisation…';showCloudMsg();
   try{
@@ -831,6 +853,7 @@ async function cloudSync(){
   cloudBusy=false;showCloudMsg();
 }
 async function cloudPush(){
+  if(RO)return;
   if(!C||!S.onboarded)return;
   try{await sbRest('POST','?on_conflict=user_id,profile_id',[rowOf(P.active,S)]);cloudMsg='Sauvegardé en ligne'}
   catch(e){cloudMsg=cloudErr(e)}
@@ -869,7 +892,41 @@ async function cloudResend(){
 function cloudCard(){
   if(!C)return `<div class="sec"><h2>Sauvegarde en ligne</h2></div><div class="card"><div class="tip" style="margin-top:0">Tes données ne sont que sur ce téléphone. Crée un compte pour ne plus rien perdre.</div><button class="ghost" data-act="cloud">Se connecter ou créer un compte</button>${backupBtns()}</div>`;
   return `<div class="sec"><h2>Sauvegarde en ligne</h2></div><div class="card"><div class="srow"><label>Connecté<small>${esc(C.email||'')}</small></label><span id="cloudmsg" style="font-size:13px;color:var(--muted);text-align:right;max-width:55%">${esc(cloudMsg||'')}</span></div>
-  <button class="ghost" data-act="cloudSync">Synchroniser maintenant</button>${backupBtns()}<button class="ghost" data-act="cloudOut">Se déconnecter</button></div>`;
+  <button class="ghost" data-act="cloudSync">Synchroniser maintenant</button>${shareHTML()}${backupBtns()}<button class="ghost" data-act="cloudOut">Se déconnecter</button></div>`;
+}
+/* ---------- partage en lecture seule ---------- */
+let SHARE={};// profil → jeton (ou '' si aucun lien), undefined = pas encore vérifié
+const shareURL=t=>location.origin+location.pathname+'?voir='+t;
+async function sbTable(table,method,q,body,prefer){
+  const t=await sbToken();if(!t)throw new Error('offline');
+  const r=await fetch(SB_URL+'/rest/v1/'+table+q,{method,headers:{apikey:SB_KEY,Authorization:'Bearer '+t,'Content-Type':'application/json',Prefer:prefer||'return=representation'},body:body?JSON.stringify(body):undefined});
+  if(!r.ok){const j=await r.json().catch(()=>({}));throw new Error(/doper_shares/.test(j.message||'')||r.status===404?'table':j.message||('Erreur '+r.status))}
+  return r.status===204?null:r.json();
+}
+async function shareLoad(){
+  try{const rows=await sbTable('doper_shares','GET','?select=token&profile_id=eq.'+encodeURIComponent(P.active));SHARE[P.active]=rows&&rows[0]?rows[0].token:''}
+  catch(e){SHARE[P.active]=e.message==='table'?'!table':'!err'}
+  if(ui.tab==='settings')softRender();
+}
+function shareHTML(){
+  const t=SHARE[P.active];
+  if(t===undefined){shareLoad();return `<div class="share"><b>Partage en lecture seule</b><small>Vérification…</small></div>`}
+  if(t==='!table')return `<div class="share"><b>Partage en lecture seule</b><small>À activer une fois : colle le script supabase/share.sql dans Supabase (SQL Editor → Run), puis recharge l’app.</small></div>`;
+  if(t==='!err')return `<div class="share"><b>Partage en lecture seule</b><small>Impossible de vérifier le lien (réseau).</small><button class="ghost" data-act="shareRetry">Réessayer</button></div>`;
+  if(!t)return `<div class="share"><b>Partage en lecture seule</b><small>Un lien pour montrer ton programme, tes progrès et ton historique à un coach ou un ami. Il ne peut rien modifier.</small><button class="ghost" data-act="shareMake">Créer un lien lecture seule</button></div>`;
+  return `<div class="share"><b>Partage en lecture seule</b><small>Actif. La personne voit tes données à jour, sans pouvoir les modifier.</small>
+  <input class="shareurl" readonly value="${esc(shareURL(t))}" onclick="this.select()">
+  <button class="ghost" data-act="shareSend">Envoyer le lien</button><button class="ghost" data-act="shareDel" style="color:var(--red);border-color:rgba(255,97,97,.3)">Désactiver le lien</button></div>`;
+}
+async function shareAct(a){
+  try{
+    if(a==='shareRetry'){SHARE[P.active]=undefined;render();return}
+    if(a==='shareMake'){await cloudPush();const rows=await sbTable('doper_shares','POST','',{profile_id:P.active});SHARE[P.active]=rows[0].token;render();toast('Lien créé');return}
+    if(a==='shareDel'){if(!confirm('Désactiver ce lien ? La personne n’aura plus accès.'))return;await sbTable('doper_shares','DELETE','?profile_id=eq.'+encodeURIComponent(P.active),null,'return=minimal');SHARE[P.active]='';render();toast('Lien désactivé');return}
+    if(a==='shareSend'){const u=shareURL(SHARE[P.active]);
+      try{if(navigator.share){await navigator.share({title:'Mon programme DOPER',url:u});return}}catch(e){if(e&&e.name==='AbortError')return}
+      try{await navigator.clipboard.writeText(u);toast('Lien copié')}catch(e){const i=document.querySelector('.shareurl');if(i){i.select();document.execCommand('copy');toast('Lien copié')}}}
+  }catch(e){toast(e.message==='table'?'Active d’abord le partage dans Supabase (share.sql)':e.message==='offline'?'Hors ligne':'Erreur : '+e.message)}
 }
 const backupBtns=()=>`<button class="ghost" data-act="backup">Exporter une sauvegarde (.json)</button><button class="ghost" data-act="restore">Restaurer une sauvegarde</button><input id="restorefile" type="file" accept="application/json,.json" hidden>`;
 async function exportBackup(){
@@ -1211,11 +1268,12 @@ function render(){
   let html={dash:viewDash,today:viewToday,week:viewWeek,progress:viewProgress,history:viewHistory,settings:viewSettings}[ui.tab]();
   // Grand écran : chaque section devient un bloc, répartis en colonnes.
   if(ui.tab!=='today'&&ui.tab!=='history'&&ui.tab!=='dash'){const hd=header();if(html.startsWith(hd))html=hd+`<div class="dcols${ui.tab==='progress'?' c3':''}"><section class="blk">`+html.slice(hd.length).replace(/<div class="sec">/g,'</section><section class="blk"><div class="sec">')+'</section></div>'}
+  if(RO){const u=RO.at?new Date(RO.at):null;html=`<div class="robar">Lecture seule · programme de ${esc(profName())}${u?' · mis à jour le '+u.getDate()+' '+MOIS[u.getMonth()]+' à '+hhmm(u):''}</div>`+html}
   app.innerHTML=html;
 }
 function header(){
   const t=new Date();
-  return `<div class="head"><div class="hello"><small>${JOURS[dow(t)]} ${t.getDate()} ${MOIS[t.getMonth()]}</small><h1>Salut <b>${esc(profName())}</b></h1></div><button class="avatar" data-act="profiles" aria-label="Changer de profil">${esc(profName().charAt(0).toUpperCase())}</button></div>`;
+  return `<div class="head"><div class="hello"><small>${JOURS[dow(t)]} ${t.getDate()} ${MOIS[t.getMonth()]}</small><h1>${RO?'Programme de':'Salut'} <b>${esc(profName())}</b></h1></div>${RO?'':`<button class="avatar" data-act="profiles" aria-label="Changer de profil">${esc(profName().charAt(0).toUpperCase())}</button>`}</div>`;
 }
 function strip(){
   const mon=mondayOf(parse(ui.date)),today=iso(new Date());
@@ -1227,7 +1285,7 @@ function strip(){
   }
   return `<div class="strip"><button class="arrow" data-week="-1" aria-label="Semaine précédente">‹</button><div class="days">${h}</div><button class="arrow" data-week="1" aria-label="Semaine suivante">›</button></div>`;
 }
-const APP_V='32';
+const APP_V='33';
 const BOLT='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg>';
 function prepPct(a,d){const start=addDays(mondayOf(a.race),-63);return Math.max(0,Math.min(100,Math.round((parse(d||ui.date)-start)/(a.race-start)*100)))}
 function hero(){
@@ -1483,7 +1541,7 @@ function viewDash(){
   // Séance
   const ns=nextSession();let sess;
   if(ns){const ses=SESSIONS[ns.id],mk=mobFor(ns.id);
-    sess=panel(ns.i===0?'Aujourd’hui':'Prochaine séance',ns.i===0?dLabel(ns.d):ns.i===1?'demain':dLabel(ns.d),`<div class="sname">${esc(ses.name)}</div>${mk&&MOB[mk]?`<div class="ks">Échauffement mobilité ${mobMin(mk)} min</div>`:''}${sessPreview(ns.d,ns.id)}<button class="cta" data-edit="${ns.d}|${ns.id}">Ouvrir la séance</button>`,'s4')}
+    sess=panel(ns.i===0?'Aujourd’hui':'Prochaine séance',ns.i===0?dLabel(ns.d):ns.i===1?'demain':dLabel(ns.d),`<div class="sname">${esc(ses.name)}</div>${mk&&MOB[mk]?`<div class="ks">Échauffement mobilité ${mobMin(mk)} min</div>`:''}${sessPreview(ns.d,ns.id)}<button class="cta" data-edit="${ns.d}|${ns.id}">${RO?"Voir":"Ouvrir"} la séance</button>`,'s4')}
   else sess=panel('Aujourd’hui','',`<div class="sname">Repos</div><div class="ks">Marche, mobilité, sommeil.</div>`,'s4');
   // Force / ATHX
   let force;
@@ -1826,11 +1884,20 @@ function closeSheet(){$('#sheet').innerHTML='';render()}
 
 /* ---------- events ---------- */
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.dataset&&e.target.dataset.loadin)e.target.blur()});
+// Lecture seule : seuls les boutons de navigation et d'affichage répondent.
+const RO_OK=['tab','date','week','slot','cal','goto','edit','chartk','vweek','mobinfo','mob','mobx'];
+document.addEventListener('click',e=>{
+  if(!RO)return;const b=e.target.closest('button,[data-act],tr[data-edit]');if(!b)return;
+  const ks=Object.keys(b.dataset);
+  if(ks.some(k=>RO_OK.includes(k))||b.dataset.act==='closeSheet'||b.classList.contains('sheet-bg'))return;
+  e.stopImmediatePropagation();e.preventDefault();toast('Lecture seule');
+},true);
 document.addEventListener('click',e=>{
   const b=e.target.closest('button,[data-act],tr[data-edit]');if(!b)return;
   if(b.classList.contains('sheet-bg')&&e.target!==b)return;
   const ds=b.dataset;
   if(ds.tab){ui.tab=ds.tab;ui.sel=null;render();scrollTo(0,0);return}
+  if(/^share/.test(ds.act||'')){shareAct(ds.act);return}
   if(ds.date){ui.date=ds.date;ui.slot=0;ui.sel=null;render();return}
   if(ds.week){ui.date=iso(addDays(parse(ui.date),7*+ds.week));ui.slot=0;ui.sel=null;render();return}
   if(ds.mob){mobStart(ds.mob);return}
